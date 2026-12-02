@@ -8,11 +8,19 @@ import {
   RotateCcw,
   AlertCircle,
   CheckCircle2,
-  Clock,
 } from "lucide-react";
 import { Card, Button } from "../components/ui";
 
+const PRESETS = [
+  { id: "all", label: "All Time" },
+  { id: "today", label: "Today" },
+  { id: "7days", label: "Last 7 Days" },
+  { id: "30days", label: "Last 30 Days" },
+  { id: "thisMonth", label: "This Month" },
+];
+
 function ExportReports() {
+  const [activePreset, setActivePreset] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(false);
@@ -22,8 +30,14 @@ function ExportReports() {
   // Quick preset helper
   const applyPreset = (preset) => {
     const today = new Date();
-    const formatDate = (d) => d.toISOString().split("T")[0];
+    const formatDate = (d) => {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    };
 
+    setActivePreset(preset);
     setError(null);
     setSuccessMsg(null);
 
@@ -161,45 +175,24 @@ function ExportReports() {
               Quick Date Presets
             </label>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => applyPreset("all")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                  !startDate && !endDate
-                    ? "bg-emerald-800 text-white border-emerald-800 shadow-xs"
-                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                All Time
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset("today")}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition"
-              >
-                Today
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset("7days")}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition"
-              >
-                Last 7 Days
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset("30days")}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition"
-              >
-                Last 30 Days
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset("thisMonth")}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition"
-              >
-                This Month
-              </button>
+              {PRESETS.map(({ id, label }) => {
+                const isActive = activePreset === id;
+
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => applyPreset(id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                      isActive
+                        ? "bg-emerald-800 text-white border-emerald-800 shadow-xs"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -215,6 +208,7 @@ function ExportReports() {
                 value={startDate}
                 onChange={(e) => {
                   setStartDate(e.target.value);
+                  setActivePreset(null);
                   setError(null);
                 }}
                 className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition"
@@ -231,6 +225,7 @@ function ExportReports() {
                 value={endDate}
                 onChange={(e) => {
                   setEndDate(e.target.value);
+                  setActivePreset(null);
                   setError(null);
                 }}
                 className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition"

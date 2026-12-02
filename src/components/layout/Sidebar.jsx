@@ -8,7 +8,6 @@ import {
   Users2,
   UserCheck,
   Shield,
-  KeyRound,
   X,
   Download,
 } from 'lucide-react';
@@ -25,8 +24,7 @@ function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }) {
       to: '/dashboard',
       label: 'Dashboard',
       icon: LayoutDashboard,
-      roles: [ROLES.AGENT, ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.FIELD_AGENT]
-
+      roles: [ROLES.AGENT, ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.FIELD_AGENT],
     },
     {
       to: '/incidents/register',
@@ -38,8 +36,8 @@ function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }) {
       to: '/incidents',
       label: 'Reports',
       icon: FileSpreadsheet,
-      roles: [ROLES.AGENT, ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.FIELD_AGENT]
-
+      end: true,
+      roles: [ROLES.AGENT, ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.FIELD_AGENT],
     },
     {
       to: '/admin/users',
@@ -47,7 +45,7 @@ function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }) {
       icon: Users2,
       roles: [ROLES.SUPERVISOR, ROLES.ADMIN],
     },
-	{
+    {
       to: '/admin/export-reports',
       label: 'Export Reports',
       icon: Download,
@@ -57,10 +55,8 @@ function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }) {
       to: '/profile',
       label: 'Officer Profile',
       icon: UserCheck,
-      roles: [ROLES.AGENT, ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.FIELD_AGENT]
-
+      roles: [ROLES.AGENT, ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.FIELD_AGENT],
     },
-    
   ];
 
   const visibleLinks = links.filter((link) => link.roles.includes(role));
@@ -71,11 +67,12 @@ function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }) {
       <div className="flex items-center justify-between px-5 py-5 border-b border-[#064e3b]">
         <div className="flex items-center gap-3">
           <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-400 shadow-sm">
-            <Shield size={22} className="stroke-[2.5]" />
+            <Shield size={24} className="stroke-[2.5]" />
           </div>
           <div>
             <div>
               <span className="text-base font-black tracking-widest text-white">
+             
               </span>
             </div>
             <p className="text-[10px] text-emerald-200/70 font-medium tracking-tight">
@@ -98,10 +95,11 @@ function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }) {
         <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-emerald-300/60">
           Navigation
         </div>
-        {visibleLinks.map(({ to, label, icon: Icon }) => (
+        {visibleLinks.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
+            end={end}
             onClick={() => setMobileOpen(false)}
             className={({ isActive }) =>
               `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all duration-150 ${
@@ -131,8 +129,8 @@ function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }) {
               <span className="text-[10px] font-mono text-emerald-200/80">
                 {user?.badge_number ? `#${user.badge_number}` : 'ACTIVE'}
               </span>
-              <span className="text-[9px] uppercase px-1.5 py-0.2 rounded font-bold bg-emerald-900/80 text-emerald-300 border border-emerald-700/60">
-                {user?.role || 'Agent'}
+              <span className="text-[9px] uppercase px-1.5 py-0.5 rounded font-bold bg-emerald-900/80 text-emerald-300 border border-emerald-700/60">
+                {ROLE_LABELS[user?.role] || user?.role || 'Agent'}
               </span>
             </div>
           </div>

@@ -51,6 +51,7 @@ function Dashboard() {
   const { user } = useAuth();
   const [recentIncidents, setRecentIncidents] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
+  const [todayCount, setTodayCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -64,6 +65,27 @@ function Dashboard() {
         if (isMounted) {
           setRecentIncidents(list.slice(0, 5));
           setTotalCount(list.length);
+
+          // Dynamically compute violations recorded today
+          const now = new Date();
+          const yyyy = now.getFullYear();
+          const mm = String(now.getMonth() + 1).padStart(2, '0');
+          const dd = String(now.getDate()).padStart(2, '0');
+          const todayDateStr = `${yyyy}-${mm}-${dd}`;
+
+          const todayIncidents = list.filter((item) => {
+            if (item.date && item.date === todayDateStr) return true;
+            if (item.created_at) {
+              const d = new Date(item.created_at);
+              if (!isNaN(d.getTime())) {
+                const itemDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                return itemDateStr === todayDateStr;
+              }
+            }
+            return false;
+          });
+
+          setTodayCount(todayIncidents.length);
         }
       } catch (err) {
         console.error('Failed to load dashboard data:', err);
@@ -194,7 +216,7 @@ function Dashboard() {
         />
         <StatCard
           title="Today's Activity"
-          value={totalCount > 0 ? (totalCount >= 3 ? '3' : `${totalCount}`) : '0'}
+          value={todayCount.toLocaleString()}
           subtitle="Violations today"
           icon={Clock}
           color="sky"

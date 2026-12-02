@@ -382,7 +382,7 @@ function IncidentRegister() {
             </select>
           </div>
 
-          {/* Time (Captured automatically from system time) */}
+          {/* Time  */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
@@ -406,7 +406,7 @@ function IncidentRegister() {
           
           </div>
 
-          {/* Date (Captured automatically from system date) */}
+          {/* Date */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
