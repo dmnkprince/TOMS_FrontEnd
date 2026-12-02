@@ -34,7 +34,7 @@ function BottomNav() {
       label: 'New incidents',
       icon: FilePlus2,
       isPrimary: true, // Prominent center action
-      roles: [ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.AGENT],
+      roles: [ROLES.SUPERVISOR, ROLES.AGENT],
     },
     {
       to: '/admin/users',

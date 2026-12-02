@@ -19,8 +19,8 @@ import ExportReports from './pages/ExportReports';
 import UserProfile from './pages/UserProfile';
 
 
-function ProtectedRoute({ children }) {
-  const { isAuthenticated, loading } = useAuth();
+function ProtectedRoute({ children, allowedRoles }) {
+  const { isAuthenticated, loading, user } = useAuth();
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#052e16]">
@@ -33,7 +33,13 @@ function ProtectedRoute({ children }) {
       </div>
     );
   }
-  return isAuthenticated ? children : <Navigate to="/login" replace />;
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  if (allowedRoles && !allowedRoles.includes(String(user?.role || '').toLowerCase())) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return children;
 }
 
 function AppRoutes() {
@@ -67,7 +73,7 @@ function AppRoutes() {
       <Route
         path="/incidents/register"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute allowedRoles={['agent', 'field_agent', 'supervisor']}>
             <DashboardLayout>
               <IncidentRegister />
             </DashboardLayout>

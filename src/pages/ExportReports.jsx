@@ -8,6 +8,7 @@ import {
   RotateCcw,
   AlertCircle,
   CheckCircle2,
+  Eye,
 } from "lucide-react";
 import { Card, Button } from "../components/ui";
 
@@ -24,6 +25,9 @@ function ExportReports() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewData, setPreviewData] = useState([]);
+  const [hasPreviewed, setHasPreviewed] = useState(false);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
 
@@ -40,6 +44,8 @@ function ExportReports() {
     setActivePreset(preset);
     setError(null);
     setSuccessMsg(null);
+    setHasPreviewed(false);
+    setPreviewData([]);
 
     if (preset === "all") {
       setStartDate("");
@@ -87,6 +93,87 @@ function ExportReports() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const getApiBaseAndParams = () => {
+    let base = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") || "";
+    if (!base.endsWith("/api/v1")) {
+      base = `${base}/api/v1`;
+    }
+    const params = new URLSearchParams();
+    if (startDate) params.append("startDate", startDate);
+    if (endDate) params.append("endDate", endDate);
+    return { base, queryString: params.toString() };
+  };
+
+  const handlePreview = async () => {
+    setPreviewLoading(true);
+    setError(null);
+    setSuccessMsg(null);
+
+    if (startDate && endDate && startDate > endDate) {
+      setError("Start date cannot be later than end date.");
+      setPreviewLoading(false);
+      return;
+    }
+
+    try {
+      const { base, queryString } = getApiBaseAndParams();
+      const url = `${base}/auth/export/incidents/preview${queryString ? `?${queryString}` : ""}`;
+      const authToken = localStorage.getItem("toms_token");
+
+      const response = await fetch(url, {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
+      });
+
+      if (response.status === 404) {
+        const fallbackParams = new URLSearchParams(queryString);
+        fallbackParams.set("limit", "100");
+        const fallbackUrl = `${base}/incidents?${fallbackParams.toString()}`;
+        const fallbackRes = await fetch(fallbackUrl, {
+          headers: {
+            Authorization: `Bearer ${authToken}`,
+          },
+        });
+        if (!fallbackRes.ok) {
+          const msg = await fallbackRes.text();
+          throw new Error(`Server responded ${fallbackRes.status}: ${msg}`);
+        }
+        const fallbackJson = await fallbackRes.json();
+        const rows = Array.isArray(fallbackJson.data)
+          ? fallbackJson.data
+          : Array.isArray(fallbackJson.incidents)
+          ? fallbackJson.incidents
+          : [];
+        const normalized = rows.map((r) => ({
+          ...r,
+          offence_titles:
+            r.offence_titles ||
+            (Array.isArray(r.offences)
+              ? r.offences.map((o) => o.title || o.offence_title).filter(Boolean).join(", ")
+              : ""),
+        }));
+        setPreviewData(normalized);
+        setHasPreviewed(true);
+        return;
+      }
+
+      if (!response.ok) {
+        const msg = await response.text();
+        throw new Error(`Server responded ${response.status}: ${msg}`);
+      }
+
+      const json = await response.json();
+      setPreviewData(Array.isArray(json.data) ? json.data : []);
+      setHasPreviewed(true);
+    } catch (err) {
+      console.error("Preview error:", err);
+      setError(err.message || "Failed to load preview data.");
+    } finally {
+      setPreviewLoading(false);
+    }
   };
 
   const handleDownload = async () => {
@@ -283,8 +370,18 @@ function ExportReports() {
             </div>
           )}
 
-          {/* Action Button */}
-          <div className="pt-2">
+          {/* Action Buttons */}
+          <div className="pt-2 flex flex-wrap items-center gap-3">
+            <Button
+              variant="secondary"
+              size="lg"
+              icon={Eye}
+              loading={previewLoading}
+              onClick={handlePreview}
+              className="w-full sm:w-auto font-bold px-6"
+            >
+              {previewLoading ? "Loading Preview..." : "Preview Data"}
+            </Button>
             <Button
               variant="primary"
               size="lg"
@@ -298,6 +395,71 @@ function ExportReports() {
           </div>
         </div>
       </Card>
+
+      {/* Data Preview Table */}
+      {hasPreviewed && (
+        <Card>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Export Data Preview
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Showing {previewData.length} matching {previewData.length === 1 ? "record" : "records"}
+                </p>
+              </div>
+            </div>
+
+            {previewData.length === 0 ? (
+              <div className="p-8 text-center rounded-xl bg-slate-50 border border-slate-200/80 text-slate-500 text-sm">
+                No incident records found for the selected date range.
+              </div>
+            ) : (
+              <div className="overflow-x-auto max-h-96 border border-slate-200 rounded-xl">
+                <table className="min-w-full divide-y divide-slate-200 text-xs">
+                  <thead className="bg-slate-50 sticky top-0">
+                    <tr>
+                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Plate Number</th>
+                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Vehicle</th>
+                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Incident Date</th>
+                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Location</th>
+                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Offences</th>
+                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {previewData.map((row, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50/70">
+                        <td className="px-3 py-2 font-mono font-semibold text-slate-900 whitespace-nowrap">
+                          {row.plate_number || "—"}
+                        </td>
+                        <td className="px-3 py-2 text-slate-700 whitespace-nowrap">
+                          {[row.vehicle_color, row.vehicle_make, row.vehicle_model, row.vehicle_type]
+                            .filter(Boolean)
+                            .join(" ") || "—"}
+                        </td>
+                        <td className="px-3 py-2 text-slate-700 whitespace-nowrap">
+                          {row.incident_date || "—"}
+                        </td>
+                        <td className="px-3 py-2 text-slate-700 max-w-[200px] truncate" title={row.manual_location || ""}>
+                          {row.manual_location || "—"}
+                        </td>
+                        <td className="px-3 py-2 text-slate-700 max-w-[240px] truncate" title={row.offence_titles || ""}>
+                          {row.offence_titles || "—"}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600 max-w-[200px] truncate" title={row.remarks || ""}>
+                          {row.remarks || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
