@@ -38,29 +38,46 @@ export function formatCurrency(amount, currency = 'NGN') {
   return getCurrencyFormatter(currency).format(num);
 }
 
+const ngDateTimeFormatter = new Intl.DateTimeFormat('en-NG', {
+  timeZone: 'Africa/Lagos',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: true,
+});
+
+const ngDateFormatter = new Intl.DateTimeFormat('en-NG', {
+  timeZone: 'Africa/Lagos',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
 /**
- * Formats an ISO date string into readable Date & Time
+ * Formats an ISO date string into Nigerian Date & Time (Africa/Lagos, dd/mm/yyyy)
  */
 export function formatDateTime(isoString) {
   if (!isoString) return '—';
   try {
     const d = new Date(isoString);
     if (isNaN(d.getTime())) return isoString;
-    return dateTimeFormatter.format(d);
+    return ngDateTimeFormatter.format(d);
   } catch {
     return isoString;
   }
 }
 
 /**
- * Formats an ISO date into Date only (e.g. 19 Mar 2026)
+ * Formats an ISO date into Nigerian Date only (Africa/Lagos, dd/mm/yyyy)
  */
 export function formatDate(isoString) {
   if (!isoString) return '—';
   try {
     const d = new Date(isoString);
     if (isNaN(d.getTime())) return isoString;
-    return dateFormatter.format(d);
+    return ngDateFormatter.format(d);
   } catch {
     return isoString;
   }

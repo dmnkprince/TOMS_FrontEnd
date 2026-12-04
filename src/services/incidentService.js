@@ -194,8 +194,25 @@ export const createIncident = async (formData, currentUser = null) => {
   const systemDate = `${yyyy}-${mm}-${dd}`;
   const systemTime = `${hh}:${min}:${ss}`;
 
+  const rawId = (
+    formData.vehiclePlate ||
+    formData.plate_number ||
+    formData.bodyNumber ||
+    formData.body_number ||
+    ''
+  )
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  const incidentDate = formData.date || systemDate;
+  const incidentTime = formData.time || systemTime;
+  const datePart = incidentDate.replace(/-/g, '');
+  const timePart = incidentTime.replace(/:/g, '').slice(0, 4).padEnd(4, '0');
+  const refId = `REF-${rawId || Date.now().toString(36).toUpperCase()}-${datePart}${timePart}`;
+
   const newIncident = {
     id: 'inc-' + Date.now(),
+    reference_number: refId,
     vehiclePlate: (formData.vehiclePlate || formData.plate_number || '').trim().toUpperCase(),
     bodyNumber: (formData.bodyNumber || formData.body_number || '').trim().toUpperCase() || '—',
     vehicleType: formData.vehicleType || formData.vehicle_type || 'Car',

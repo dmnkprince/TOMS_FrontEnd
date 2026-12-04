@@ -140,7 +140,7 @@ function Dashboard() {
       },
     },
     {
-      label: 'Time (System)',
+      label: 'Time ',
       key: 'time',
       render: (val) => (
         <span className="font-mono font-bold text-xs text-emerald-800 bg-emerald-50/60 px-2 py-0.5 rounded border border-emerald-200/50">
@@ -149,7 +149,7 @@ function Dashboard() {
       ),
     },
     {
-      label: 'Date (System)',
+      label: 'Date',
       key: 'date',
       render: (val) => <span className="font-mono text-xs text-slate-600">{val || '—'}</span>,
     },
@@ -223,19 +223,36 @@ function Dashboard() {
         />
       </div>
 
-      {/* Recent Incidents Table / Cards */}
-      <Card
-        title="Recent Incidents"
-        subtitle="Latest traffic violations logged across active patrol sectors"
-        action={
-          <Link
-            to="/incidents"
-            className="text-xs font-semibold text-emerald-800 hover:text-emerald-900 inline-flex items-center gap-1"
-          >
-            View All <ArrowUpRight size={14} />
-          </Link>
-        }
-      >
+      {/* Recent Incidents Table / Cards (hidden for field_agent) */}
+      {String(user?.role || '').toLowerCase() === 'field_agent' ? (
+        <Card
+          title="Field Vehicle Lookup"
+          subtitle="Search vehicle records by Plate Number, MOT Number, Brand (Make), or Color"
+        >
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-2">
+            <p className="text-sm text-slate-600">
+              Use the Field Lookup to verify if a vehicle has any recorded traffic violations.
+            </p>
+            <Link to="/incidents" className="shrink-0">
+              <Button variant="primary" size="md">
+                Open Vehicle Lookup
+              </Button>
+            </Link>
+          </div>
+        </Card>
+      ) : (
+        <Card
+          title="Recent Incidents"
+          subtitle="Latest traffic violations logged across active patrol sectors"
+          action={
+            <Link
+              to="/incidents"
+              className="text-xs font-semibold text-emerald-800 hover:text-emerald-900 inline-flex items-center gap-1"
+            >
+              View All <ArrowUpRight size={14} />
+            </Link>
+          }
+        >
         {/* Mobile Feed */}
         <div className="block md:hidden space-y-2.5">
           {loading ? (
@@ -279,10 +296,12 @@ function Dashboard() {
             columns={columns}
             data={recentIncidents}
             loading={loading}
+            paginate
             emptyMessage="No incidents recorded recently. Click 'Register Incident' above to log a new traffic violation."
           />
         </div>
       </Card>
+      )}
     </div>
   );
 }

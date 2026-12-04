@@ -108,6 +108,8 @@ function IncidentRegister() {
     vehicleMake: '',
     vehicleModel: '',
     vehicleColor: '',
+    distinguishingFeatures: '',
+    vehicleNickname: '',
     offenceType: '',
     otherOffence: '',
     location: '',
@@ -153,8 +155,8 @@ function IncidentRegister() {
       const payload = {
         ...form,
         offenceType: finalOffence,
-        date: exactSystemClock.date,
-        time: exactSystemClock.time,
+        date: form.date || exactSystemClock.date,
+        time: form.time || exactSystemClock.time,
       };
 
       await createIncident(payload, user);
@@ -485,6 +487,34 @@ function IncidentRegister() {
 
        
 
+        {/* Distinguishing Features & Vehicle Nickname */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+              Distinguishing Features
+            </label>
+            <input
+              name="distinguishingFeatures"
+              value={form.distinguishingFeatures}
+              onChange={handleChange}
+              placeholder="e.g. Broken taillight, dent on left door"
+              className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600/40 focus:border-emerald-600 transition"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+              Vehicle Nickname
+            </label>
+            <input
+              name="vehicleNickname"
+              value={form.vehicleNickname}
+              onChange={handleChange}
+              placeholder="e.g. Danfo, Korope, Black Maria"
+              className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600/40 focus:border-emerald-600 transition"
+            />
+          </div>
+        </div>
+
         {/* Video File Name */}
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
@@ -495,9 +525,34 @@ function IncidentRegister() {
             name="videoFileName"
             value={form.videoFileName}
             onChange={handleChange}
-            placeholder="e.g. incident123.mp4"
+            placeholder="e.g. REF-ABC123XY-202612030024.mp4"
             className="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600/40 focus:border-emerald-600 transition"
           />
+          {(() => {
+            const rawId = (form.vehiclePlate || form.bodyNumber || '')
+              .trim()
+              .toUpperCase()
+              .replace(/[^A-Z0-9]/g, '');
+            const datePart = (form.date || '').replace(/-/g, '');
+            const timePart = (form.time || '').replace(/:/g, '');
+            const dt = `${datePart}${timePart}`;
+            if (!rawId || !dt) return null;
+            const suggested = `REF-${rawId}-${dt}`;
+            return (
+              <div className="mt-1.5 flex items-center gap-2 text-xs text-slate-500">
+                <span>Suggested:</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => ({ ...prev, videoFileName: suggested }))
+                  }
+                  className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono font-semibold hover:bg-emerald-100 transition"
+                >
+                  {suggested}
+                </button>
+              </div>
+            );
+          })()}
         </div>
 
         <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">

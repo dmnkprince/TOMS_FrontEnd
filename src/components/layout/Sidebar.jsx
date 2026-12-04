@@ -30,7 +30,7 @@ function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }) {
       to: '/incidents/register',
       label: 'Register Incident',
       icon: FilePlus2,
-      roles: [ROLES.AGENT, ROLES.SUPERVISOR],
+      roles: [ROLES.AGENT],
     },
     {
       to: '/incidents',

@@ -1,6 +1,7 @@
 // src/pages/IncidentRecords.jsx
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { formatDate } from '../utils/formatters';
 import {
   Plus,
   Search,
@@ -40,6 +41,11 @@ function IncidentRecords() {
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [searchMode, setSearchMode] = useState('plate');
+  const [plateFilter, setPlateFilter] = useState('');
+  const [motFilter, setMotFilter] = useState('');
+  const [makeFilter, setMakeFilter] = useState('');
+  const [modelFilter, setModelFilter] = useState('');
   const [selectedOffence, setSelectedOffence] = useState('');
   const [selectedState, setSelectedState] = useState('');
   const [selectedVehicleType, setSelectedVehicleType] = useState('');
@@ -225,31 +231,62 @@ function IncidentRecords() {
     new Set(incidents.map((i) => i.vehicleType).filter(Boolean))
   );
 
-  const filtered = incidents.filter((row) => {
-    const term = search.toLowerCase();
-    const matchesSearch =
-      !search ||
-      row.vehiclePlate?.toLowerCase().includes(term) ||
-      row.bodyNumber?.toLowerCase().includes(term) ||
-      row.vehicleType?.toLowerCase().includes(term) ||
-      row.vehicleMake?.toLowerCase().includes(term) ||
-      row.vehicleModel?.toLowerCase().includes(term) ||
-      row.vehicleColor?.toLowerCase().includes(term) ||
-      row.time?.toLowerCase().includes(term) ||
-      row.location?.toLowerCase().includes(term) ||
-      row.stateRegistered?.toLowerCase().includes(term) ||
-      row.offenceType?.toLowerCase().includes(term) ||
-      row.date?.toLowerCase().includes(term) ||
-      row.description?.toLowerCase().includes(term);
+  const stripHyphens = (val) => String(val || '').toLowerCase().replace(/-/g, '');
 
+  const filtered = incidents.filter((row) => {
+    if (searchMode !== 'advanced') {
+      if (searchMode === 'date') {
+        const matchesStart = !startDate || (row.date && row.date >= startDate);
+        const matchesEnd = !endDate || (row.date && row.date <= endDate);
+        return matchesStart && matchesEnd;
+      }
+
+      const term = search.trim().toLowerCase();
+      const termNoHyphen = stripHyphens(search.trim());
+      if (!term) return true;
+
+      switch (searchMode) {
+        case 'plate':
+          return stripHyphens(row.vehiclePlate).includes(termNoHyphen);
+        case 'mot':
+          return stripHyphens(row.bodyNumber).includes(termNoHyphen);
+        case 'offenceType':
+          return (row.offenceType || '').toLowerCase().includes(term);
+        case 'state':
+          return (row.stateRegistered || '').toLowerCase().includes(term);
+        case 'make':
+          return (row.vehicleMake || '').toLowerCase().includes(term);
+        case 'model':
+          return (row.vehicleModel || '').toLowerCase().includes(term);
+        case 'vehicleType':
+          return (row.vehicleType || '').toLowerCase().includes(term);
+        default:
+          return true;
+      }
+    }
+
+    // Advanced Search: Stacked Filtration
+    const matchesPlate =
+      !plateFilter || stripHyphens(row.vehiclePlate).includes(stripHyphens(plateFilter));
+    const matchesMot =
+      !motFilter || stripHyphens(row.bodyNumber).includes(stripHyphens(motFilter));
+    const matchesMake =
+      !makeFilter || (row.vehicleMake || '').toLowerCase().includes(makeFilter.trim().toLowerCase());
+    const matchesModel =
+      !modelFilter || (row.vehicleModel || '').toLowerCase().includes(modelFilter.trim().toLowerCase());
     const matchesOffence = !selectedOffence || row.offenceType === selectedOffence;
-    const matchesState = !selectedState || row.stateRegistered?.toLowerCase() === selectedState.toLowerCase();
+    const matchesState =
+      !selectedState || row.stateRegistered?.toLowerCase() === selectedState.toLowerCase();
     const matchesVehicleType =
       !selectedVehicleType || row.vehicleType === selectedVehicleType;
     const matchesStartDate = !startDate || (row.date && row.date >= startDate);
     const matchesEndDate = !endDate || (row.date && row.date <= endDate);
+
     return (
-      matchesSearch &&
+      matchesPlate &&
+      matchesMot &&
+      matchesMake &&
+      matchesModel &&
       matchesOffence &&
       matchesState &&
       matchesVehicleType &&
@@ -350,7 +387,7 @@ function IncidentRecords() {
       ),
     },
     {
-      label: 'Time (System)',
+      label: 'Time ',
       key: 'time',
       render: (val) => (
         <span className="font-mono font-bold text-xs text-emerald-800 bg-emerald-50/60 px-2 py-0.5 rounded border border-emerald-200/50">
@@ -359,7 +396,7 @@ function IncidentRecords() {
       ),
     },
     {
-      label: 'Date (System)',
+      label: 'Date ',
       key: 'date',
       render: (val) => (
         <span className="font-mono text-xs text-slate-600">
@@ -417,7 +454,7 @@ function IncidentRecords() {
             className="text-xs font-semibold hover:bg-emerald-50 hover:text-emerald-800"
             title="View Details"
           >
-            View
+            
           </Button>
           {canEdit && (
             <>
@@ -429,7 +466,7 @@ function IncidentRecords() {
                 className="text-xs font-semibold hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300"
                 title="Edit Record"
               >
-                Edit
+                
               </Button>
               <Button
                 variant="outline"
@@ -439,7 +476,7 @@ function IncidentRecords() {
                 className="text-xs font-semibold text-rose-700 hover:bg-rose-50 hover:text-rose-800 hover:border-rose-300"
                 title="Delete Record"
               >
-                Delete
+                
               </Button>
             </>
           )}
@@ -482,21 +519,207 @@ function IncidentRecords() {
         </div>
       </div>
 
-      {/* Filter and Table Card */}
+      {/* Filter and Table Card (or Field Officer Search-Only Lookup) */}
+      {String(user?.role || '').toLowerCase() === 'field_agent' ? (
+        <Card>
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Field Vehicle Lookup</h2>
+              <p className="text-xs text-slate-500">
+                Search by Plate Number, MOT Number, Brand Name (Make), or Color (hyphens optional).
+              </p>
+            </div>
+            <Input
+              icon={Search}
+              placeholder="Search Plate No, MOT No, Brand (Make), or Color..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+
+            {!search.trim() ? (
+              <div className="p-8 text-center rounded-xl bg-slate-50 border border-slate-200/80 text-slate-500 text-sm">
+                Enter a Plate Number, MOT Number, Brand Name, or Color above to search records.
+              </div>
+            ) : (() => {
+              const term = search.trim().toLowerCase();
+              const termNoHyphen = stripHyphens(search.trim());
+              const fieldMatches = incidents.filter(
+                (row) =>
+                  stripHyphens(row.vehiclePlate).includes(termNoHyphen) ||
+                  stripHyphens(row.bodyNumber).includes(termNoHyphen) ||
+                  (row.vehicleMake || '').toLowerCase().includes(term) ||
+                  (row.vehicleColor || '').toLowerCase().includes(term)
+              );
+
+              if (fieldMatches.length === 0) {
+                return (
+                  <div className="p-8 text-center rounded-xl bg-slate-50 border border-slate-200/80 text-slate-500 text-sm">
+                    No matching record found for "{search.trim()}".
+                  </div>
+                );
+              }
+
+              return (
+                <div className="space-y-2.5">
+                  <p className="text-xs font-semibold text-slate-500">
+                    Found <strong className="text-emerald-800">{fieldMatches.length}</strong> matching {fieldMatches.length === 1 ? 'record' : 'records'}
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {fieldMatches.map((row, idx) => (
+                      <div
+                        key={row.id || idx}
+                        className="p-4 rounded-xl border border-slate-200 bg-white hover:border-emerald-300 transition flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold text-slate-900 text-sm">
+                              {row.vehiclePlate || '—'}
+                            </span>
+                            {row.bodyNumber && row.bodyNumber !== '—' && (
+                              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                                MOT: {row.bodyNumber}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-600 truncate">
+                            {[row.vehicleColor, row.vehicleMake, row.vehicleModel, row.vehicleType]
+                              .filter((v) => v && v !== '—')
+                              .join(' ') || '—'}
+                          </p>
+                          <p className="text-xs font-medium text-emerald-800 truncate">
+                            {row.offenceType || 'Traffic Violation'} • {formatDate(row.date)}
+                          </p>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setActiveRecord(row)}
+                          className="shrink-0"
+                        >
+                          View
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </Card>
+      ) : (
       <Card>
         <div className="space-y-3 mb-5">
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
-            <div className="w-full md:w-72">
-              <Input
-                icon={Search}
-                placeholder="Search plate, MOT, make, color..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+            <div className="w-full md:w-52">
+              <Select
+                value={searchMode}
+                onChange={(e) => {
+                  setSearchMode(e.target.value);
+                  setSearch('');
+                }}
+                options={[
+                  { value: 'plate', label: 'Plate No' },
+                  { value: 'mot', label: 'MOT No' },
+                  { value: 'date', label: 'Date' },
+                  { value: 'offenceType', label: 'Offence Type' },
+                  { value: 'state', label: 'State' },
+                  { value: 'make', label: 'Make' },
+                  { value: 'model', label: 'Model' },
+                  { value: 'vehicleType', label: 'Vehicle Type' },
+                  { value: 'advanced', label: 'Advanced Search' },
+                ]}
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 md:flex items-center gap-3 w-full md:w-auto">
-              <div className="w-full md:w-56">
+            {searchMode !== 'advanced' && (
+              <div className={searchMode === 'date' ? 'w-full md:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2' : 'w-full md:w-72'}>
+                {searchMode === 'date' ? (
+                  <>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-slate-500">From:</span>
+                      <Input
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-slate-500">To:</span>
+                      <Input
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                      />
+                    </div>
+                  </>
+                ) : searchMode === 'offenceType' ? (
+                  <SearchableSelect
+                    placeholder="Select Offence Type"
+                    searchPlaceholder="Filter offence..."
+                    value={search}
+                    onChange={(val) => setSearch(val)}
+                    options={offenceOptions}
+                  />
+                ) : searchMode === 'state' ? (
+                  <SearchableSelect
+                    placeholder="Select State"
+                    searchPlaceholder="Filter state..."
+                    value={search}
+                    onChange={(val) => setSearch(val)}
+                    options={NIGERIAN_STATES}
+                  />
+                ) : searchMode === 'vehicleType' ? (
+                  <Select
+                    placeholder="Select Vehicle Type"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    options={vehicleTypeOptions.map((v) => ({ value: v, label: v }))}
+                  />
+                ) : (
+                  <Input
+                    icon={Search}
+                    placeholder={
+                      searchMode === 'plate'
+                        ? 'Search Plate No (hyphens optional)...'
+                        : searchMode === 'mot'
+                        ? 'Search MOT No (hyphens optional)...'
+                        : `Search by ${searchMode}...`
+                    }
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                )}
+              </div>
+            )}
+
+            <div className="text-xs font-semibold text-slate-500 md:ml-auto flex items-center justify-between md:justify-end">
+              <span>Showing <strong className="text-emerald-800 font-bold">{filtered.length}</strong> recorded incident{filtered.length === 1 ? '' : 's'}</span>
+            </div>
+          </div>
+
+          {searchMode === 'advanced' && (
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <Input
+                  placeholder="Plate No (hyphens optional)"
+                  value={plateFilter}
+                  onChange={(e) => setPlateFilter(e.target.value)}
+                />
+                <Input
+                  placeholder="MOT No (hyphens optional)"
+                  value={motFilter}
+                  onChange={(e) => setMotFilter(e.target.value)}
+                />
+                <Input
+                  placeholder="Make (e.g. Toyota)"
+                  value={makeFilter}
+                  onChange={(e) => setMakeFilter(e.target.value)}
+                />
+                <Input
+                  placeholder="Model (e.g. Corolla)"
+                  value={modelFilter}
+                  onChange={(e) => setModelFilter(e.target.value)}
+                />
                 <SearchableSelect
                   placeholder="All Offence Types"
                   searchPlaceholder="Filter offence..."
@@ -504,9 +727,6 @@ function IncidentRecords() {
                   onChange={(val) => setSelectedOffence(val)}
                   options={offenceOptions}
                 />
-              </div>
-
-              <div className="w-full md:w-48">
                 <SearchableSelect
                   placeholder="All States"
                   searchPlaceholder="Filter state..."
@@ -514,24 +734,50 @@ function IncidentRecords() {
                   onChange={(val) => setSelectedState(val)}
                   options={NIGERIAN_STATES}
                 />
-              </div>
-
-              <div className="w-full md:w-44">
                 <Select
                   placeholder="All Vehicle Types"
                   value={selectedVehicleType}
                   onChange={(e) => setSelectedVehicleType(e.target.value)}
                   options={vehicleTypeOptions.map((v) => ({ value: v, label: v }))}
                 />
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    title="From Date"
+                  />
+                  <Input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    title="To Date"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlateFilter('');
+                    setMotFilter('');
+                    setMakeFilter('');
+                    setModelFilter('');
+                    setSelectedOffence('');
+                    setSelectedState('');
+                    setSelectedVehicleType('');
+                    setStartDate('');
+                    setEndDate('');
+                  }}
+                  className="text-xs font-bold text-slate-600 hover:text-slate-900 underline"
+                >
+                  Clear All Filters
+                </button>
               </div>
             </div>
+          )}
 
-            <div className="text-xs font-semibold text-slate-500 md:ml-auto flex items-center justify-between md:justify-end">
-              <span>Showing <strong className="text-emerald-800 font-bold">{filtered.length}</strong> recorded incident{filtered.length === 1 ? '' : 's'}</span>
-            </div>
-          </div>
-
-          {/* Date Range Filter Row */}
+          {/* Date Range Filter Row 
           <div className="flex flex-wrap items-center gap-3 pt-2.5 border-t border-slate-100 text-xs">
             <span className="font-semibold text-slate-600 flex items-center gap-1.5">
               <Calendar size={14} className="text-emerald-700" />
@@ -553,7 +799,7 @@ function IncidentRecords() {
                 className="px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-600 transition"
                 title="End Date"
               />
-            </div>
+            </div> 
             {(startDate || endDate) && (
               <button
                 type="button"
@@ -567,7 +813,7 @@ function IncidentRecords() {
                 Clear Dates
               </button>
             )}
-          </div>
+          </div> */}
         </div>
 
         {/* Mobile Incident Cards Feed */}
@@ -685,11 +931,13 @@ function IncidentRecords() {
             columns={columns}
             data={filtered}
             loading={loading}
+            paginate
             onRowClick={(row) => setActiveRecord(row)}
             emptyMessage="No incidents match the search criteria. Click 'Register Incident' to log a new traffic violation."
           />
         </div>
       </Card>
+      )}
 
       {/* Detailed Incident Record Inspection Modal */}
       {activeRecord && (
@@ -697,7 +945,7 @@ function IncidentRecords() {
           isOpen={Boolean(activeRecord)}
           onClose={() => setActiveRecord(null)}
           title="Incident Record Details"
-          subtitle={`Incident Reference: ${activeRecord.id || activeRecord.reference_number || 'N/A'}`}
+          subtitle={`Incident Reference: ${activeRecord.reference_number || activeRecord.referenceNumber || activeRecord.id || 'N/A'}`}
           size="lg"
           footer={
             <div className="flex flex-wrap items-center justify-between gap-3 w-full">
@@ -868,7 +1116,7 @@ function IncidentRecords() {
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
                   <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
-                    Time (System Captured)
+                    Time 
                   </span>
                   <span className="font-mono text-sm font-bold text-emerald-800">
                     {activeRecord.time || '—'}
@@ -876,10 +1124,10 @@ function IncidentRecords() {
                 </div>
                 <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
                   <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
-                    Date (System Captured)
+                    Date
                   </span>
                   <span className="font-mono text-sm font-semibold text-slate-800">
-                    {activeRecord.date || '—'}
+                    {formatDate(activeRecord.date)}
                   </span>
                 </div>
                 <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3">

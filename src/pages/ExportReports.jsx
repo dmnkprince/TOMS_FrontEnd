@@ -1,5 +1,11 @@
 // src/pages/ExportReports.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import {
+  useReactTable,
+  getCoreRowModel,
+  getPaginationRowModel,
+  flexRender,
+} from "@tanstack/react-table";
 import {
   FileSpreadsheet,
   Calendar,
@@ -176,6 +182,15 @@ function ExportReports() {
     }
   };
 
+  useEffect(() => {
+    if (startDate && endDate && startDate > endDate) {
+      setError("Start date cannot be later than end date.");
+      return;
+    }
+    handlePreview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startDate, endDate, activePreset]);
+
   const handleDownload = async () => {
     setLoading(true);
     setError(null);
@@ -233,6 +248,91 @@ function ExportReports() {
   };
 
   const hasFilter = Boolean(startDate || endDate);
+
+  const columns = useMemo(
+    () => [
+      {
+        accessorKey: "plate_number",
+        header: "Plate Number",
+        cell: (info) => (
+          <span className="font-mono font-semibold text-slate-900 whitespace-nowrap">
+            {info.getValue() || "—"}
+          </span>
+        ),
+      },
+      {
+        id: "vehicle",
+        header: "Vehicle",
+        accessorFn: (row) =>
+          [row.vehicle_color, row.vehicle_make, row.vehicle_model, row.vehicle_type]
+            .filter(Boolean)
+            .join(" "),
+        cell: (info) => (
+          <span className="text-slate-700 whitespace-nowrap">
+            {info.getValue() || "—"}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "incident_date",
+        header: "Incident Date",
+        cell: (info) => (
+          <span className="text-slate-700 whitespace-nowrap">
+            {info.getValue() || "—"}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "manual_location",
+        header: "Location",
+        cell: (info) => {
+          const val = info.getValue();
+          return (
+            <span className="block text-slate-700 max-w-[200px] truncate" title={val || ""}>
+              {val || "—"}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: "offence_titles",
+        header: "Offences",
+        cell: (info) => {
+          const val = info.getValue();
+          return (
+            <span className="block text-slate-700 max-w-[240px] truncate" title={val || ""}>
+              {val || "—"}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: "remarks",
+        header: "Remarks",
+        cell: (info) => {
+          const val = info.getValue();
+          return (
+            <span className="block text-slate-600 max-w-[200px] truncate" title={val || ""}>
+              {val || "—"}
+            </span>
+          );
+        },
+      },
+    ],
+    []
+  );
+
+  const table = useReactTable({
+    data: previewData,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: {
+      pagination: {
+        pageSize: 10,
+      },
+    },
+  });
 
   return (
     <div className="space-y-6">
@@ -416,45 +516,103 @@ function ExportReports() {
                 No incident records found for the selected date range.
               </div>
             ) : (
-              <div className="overflow-x-auto max-h-96 border border-slate-200 rounded-xl">
-                <table className="min-w-full divide-y divide-slate-200 text-xs">
-                  <thead className="bg-slate-50 sticky top-0">
-                    <tr>
-                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Plate Number</th>
-                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Vehicle</th>
-                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Incident Date</th>
-                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Location</th>
-                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Offences</th>
-                      <th className="px-3 py-2.5 text-left font-bold text-slate-700">Remarks</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
-                    {previewData.map((row, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/70">
-                        <td className="px-3 py-2 font-mono font-semibold text-slate-900 whitespace-nowrap">
-                          {row.plate_number || "—"}
-                        </td>
-                        <td className="px-3 py-2 text-slate-700 whitespace-nowrap">
-                          {[row.vehicle_color, row.vehicle_make, row.vehicle_model, row.vehicle_type]
-                            .filter(Boolean)
-                            .join(" ") || "—"}
-                        </td>
-                        <td className="px-3 py-2 text-slate-700 whitespace-nowrap">
-                          {row.incident_date || "—"}
-                        </td>
-                        <td className="px-3 py-2 text-slate-700 max-w-[200px] truncate" title={row.manual_location || ""}>
-                          {row.manual_location || "—"}
-                        </td>
-                        <td className="px-3 py-2 text-slate-700 max-w-[240px] truncate" title={row.offence_titles || ""}>
-                          {row.offence_titles || "—"}
-                        </td>
-                        <td className="px-3 py-2 text-slate-600 max-w-[200px] truncate" title={row.remarks || ""}>
-                          {row.remarks || "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="space-y-3">
+                <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                  <table className="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead className="bg-slate-50">
+                      {table.getHeaderGroups().map((headerGroup) => (
+                        <tr key={headerGroup.id}>
+                          {headerGroup.headers.map((header) => (
+                            <th
+                              key={header.id}
+                              className="px-3 py-2.5 text-left font-bold text-slate-700"
+                            >
+                              {header.isPlaceholder
+                                ? null
+                                : flexRender(
+                                    header.column.columnDef.header,
+                                    header.getContext()
+                                  )}
+                            </th>
+                          ))}
+                        </tr>
+                      ))}
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {table.getRowModel().rows.map((row) => (
+                        <tr key={row.id} className="hover:bg-slate-50/70">
+                          {row.getVisibleCells().map((cell) => (
+                            <td key={cell.id} className="px-3 py-2">
+                              {flexRender(
+                                cell.column.columnDef.cell,
+                                cell.getContext()
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pagination Controls */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-slate-600">
+                  <div className="flex items-center gap-2">
+                    <span>Rows per page:</span>
+                    <select
+                      value={table.getState().pagination.pageSize}
+                      onChange={(e) => table.setPageSize(Number(e.target.value))}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                    >
+                      {[10, 25, 50, 100].map((size) => (
+                        <option key={size} value={size}>
+                          {size}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">
+                      Page {table.getState().pagination.pageIndex + 1} of{" "}
+                      {table.getPageCount() || 1}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => table.setPageIndex(0)}
+                        disabled={!table.getCanPreviousPage()}
+                        className="px-2 py-1 rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        First
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => table.previousPage()}
+                        disabled={!table.getCanPreviousPage()}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        Prev
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => table.nextPage()}
+                        disabled={!table.getCanNextPage()}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        Next
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => table.setPageIndex(table.getPageCount() - 1)}
+                        disabled={!table.getCanNextPage()}
+                        className="px-2 py-1 rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        Last
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>
