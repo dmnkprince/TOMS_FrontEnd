@@ -57,9 +57,15 @@ function VehicleRelease() {
             incident?.reference_number ||
             prev.incident_reference_number,
           plate_number:
-            seizure?.plate_number || incident?.plate_number || prev.plate_number,
+            seizure?.plate_number ||
+            incident?.plate_number ||
+            seizure?.plate_or_mot_number?.split('/')[0]?.trim() ||
+            prev.plate_number,
           mot_number:
-            seizure?.mot_number || incident?.body_number || prev.mot_number,
+            seizure?.mot_number ||
+            incident?.body_number ||
+            seizure?.plate_or_mot_number?.split('/')[1]?.trim() ||
+            prev.mot_number,
           offence_type:
             seizure?.offence_type || incident?.offence_titles || prev.offence_type,
           vehicle_type:
