@@ -249,6 +249,7 @@ export const createIncident = async (formData, currentUser = null) => {
   }
 
   const payload = {
+    reference_number: newIncident.reference_number,
     plate_number: newIncident.vehiclePlate,
     body_number: newIncident.bodyNumber !== '—' ? newIncident.bodyNumber : null,
     vehicle_type: newIncident.vehicleType,

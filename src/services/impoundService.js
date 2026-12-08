@@ -27,42 +27,67 @@ export function compressImageToBase64(file, maxWidth = 800, quality = 0.7) {
   });
 }
 
+async function lookupFromIncidentsFallback(query) {
+  const rawUpper = String(query || '').trim().toUpperCase();
+  const clean = rawUpper.replace(/[^A-Z0-9]/g, '');
+  if (!clean) return null;
+
+  const refParts = rawUpper.split('-').filter(Boolean);
+  const extractedId =
+    refParts.length >= 3 && refParts[0] === 'REF'
+      ? refParts.slice(1, -1).join('').replace(/[^A-Z0-9]/g, '')
+      : clean;
+
+  const incRes = await getIncidents({ limit: 100 });
+  const incidents = Array.isArray(incRes)
+    ? incRes
+    : Array.isArray(incRes?.incidents)
+    ? incRes.incidents
+    : Array.isArray(incRes?.data)
+    ? incRes.data
+    : [];
+
+  const match = incidents.find((item) => {
+    const ref = String(item.reference_number || item.id || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const plate = String(item.vehiclePlate || item.plate_number || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const mot = String(item.bodyNumber || item.body_number || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return (
+      ref === clean ||
+      plate === clean ||
+      mot === clean ||
+      (extractedId && (plate === extractedId || mot === extractedId)) ||
+      (clean.length >= 4 && (ref.includes(clean) || plate.includes(clean) || mot.includes(clean)))
+    );
+  });
+
+  if (!match) return null;
+
+  return {
+    reference_number: match.reference_number || match.id,
+    plate_number: match.vehiclePlate !== '—' ? match.vehiclePlate : '',
+    body_number: match.bodyNumber !== '—' ? match.bodyNumber : '',
+    offence_titles: match.offenceType !== '—' ? match.offenceType : '',
+    vehicle_type: match.vehicleType !== '—' ? match.vehicleType : '',
+    vehicle_make: match.vehicleMake !== '—' ? match.vehicleMake : '',
+    vehicle_color: match.vehicleColor !== '—' ? match.vehicleColor : '',
+  };
+}
+
 export async function lookupImpoundVehicle(query) {
   try {
     const res = await apiClient.get('/impounds/lookup', { params: { query } });
-    return res.data?.data || { incident: null, seizure: null };
+    const data = res.data?.data || { incident: null, seizure: null };
+    if (!data.incident) {
+      const localMatch = await lookupFromIncidentsFallback(query);
+      if (localMatch) {
+        return { incident: localMatch, seizure: data.seizure || null };
+      }
+    }
+    return data;
   } catch (err) {
     if (err.response?.status === 404 || !err.response) {
-      const clean = String(query || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      const incRes = await getIncidents();
-      const incidents = Array.isArray(incRes)
-        ? incRes
-        : Array.isArray(incRes?.incidents)
-        ? incRes.incidents
-        : Array.isArray(incRes?.data)
-        ? incRes.data
-        : [];
-      const match = incidents.find((item) => {
-        const ref = String(item.reference_number || item.id || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-        const plate = String(item.vehiclePlate || item.plate_number || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-        const mot = String(item.bodyNumber || item.body_number || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-        return ref === clean || plate === clean || mot === clean;
-      });
-      if (match) {
-        return {
-          incident: {
-            reference_number: match.reference_number || match.id,
-            plate_number: match.vehiclePlate !== '—' ? match.vehiclePlate : '',
-            body_number: match.bodyNumber !== '—' ? match.bodyNumber : '',
-            offence_titles: match.offenceType !== '—' ? match.offenceType : '',
-            vehicle_type: match.vehicleType !== '—' ? match.vehicleType : '',
-            vehicle_make: match.vehicleMake !== '—' ? match.vehicleMake : '',
-            vehicle_color: match.vehicleColor !== '—' ? match.vehicleColor : '',
-          },
-          seizure: null,
-        };
-      }
-      return { incident: null, seizure: null };
+      const localMatch = await lookupFromIncidentsFallback(query);
+      return { incident: localMatch, seizure: null };
     }
     throw err;
   }
