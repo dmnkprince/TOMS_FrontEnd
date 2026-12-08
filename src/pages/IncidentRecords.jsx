@@ -693,6 +693,16 @@ function IncidentRecords() {
                                 MOT: {row.bodyNumber}
                               </span>
                             )}
+                            {(() => {
+                              const st = String(row.status || '').toLowerCase();
+                              if (st === 'paid' || st === 'paid / cleared') {
+                                return <Badge variant="success">Paid / Cleared</Badge>;
+                              }
+                              if (st === 'cited' || st === 'cited (unpaid)') {
+                                return <Badge variant="warning">Cited (Unpaid)</Badge>;
+                              }
+                              return <Badge variant="neutral">Uncited</Badge>;
+                            })()}
                           </div>
                           <p className="text-xs text-slate-600 truncate">
                             {[row.vehicleColor, row.vehicleMake, row.vehicleModel, row.vehicleType]

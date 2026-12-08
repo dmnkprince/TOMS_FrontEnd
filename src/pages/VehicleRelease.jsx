@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { CheckSquare, Search, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
-import { Card, Button, Input } from '../components/ui';
+import { CheckSquare, Search, Upload, CheckCircle2, AlertCircle, Printer } from 'lucide-react';
+import { Card, Button, Input, Select, Modal, Badge } from '../components/ui';
 import {
   compressImageToBase64,
   lookupImpoundVehicle,
@@ -22,12 +22,14 @@ function VehicleRelease() {
     released_to: '',
     officer_name: '',
     department: '',
+    citation_status: 'Paid / Cleared',
     receipt_photo: '',
     driver_photo: '',
   });
   const [lookupLoading, setLookupLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [submittedRelease, setSubmittedRelease] = useState(null);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -97,6 +99,7 @@ function VehicleRelease() {
     setFeedback(null);
     try {
       await createRelease(form);
+      setSubmittedRelease({ ...form });
       setFeedback({ type: 'success', text: 'Vehicle release recorded successfully.' });
       setForm({
         seizure_id: '',
@@ -111,6 +114,7 @@ function VehicleRelease() {
         released_to: '',
         officer_name: '',
         department: '',
+        citation_status: 'Paid / Cleared',
         receipt_photo: '',
         driver_photo: '',
       });
@@ -247,6 +251,16 @@ function VehicleRelease() {
               placeholder="Releasing officer's name"
               required
             />
+            <Select
+              label="Citation / Payment Status *"
+              name="citation_status"
+              value={form.citation_status}
+              onChange={handleChange}
+              options={[
+                { value: 'Paid / Cleared', label: 'Paid / Cleared' },
+                { value: 'Cited (Unpaid)', label: 'Cited (Unpaid)' },
+              ]}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -299,6 +313,51 @@ function VehicleRelease() {
           </div>
         </form>
       </Card>
+
+      {submittedRelease && (
+        <Modal
+          isOpen={Boolean(submittedRelease)}
+          onClose={() => setSubmittedRelease(null)}
+          title="Vehicle Release Clearance"
+          subtitle={`Reference: ${submittedRelease.incident_reference_number || 'N/A'}`}
+          size="lg"
+          footer={
+            <div className="flex items-center justify-end gap-2 w-full">
+              <Button variant="secondary" icon={Printer} onClick={() => window.print()}>
+                Print Clearance
+              </Button>
+              <Button variant="primary" onClick={() => setSubmittedRelease(null)}>
+                Close
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-4 text-sm text-slate-800">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span className="font-semibold">Citation / Payment Status</span>
+              <Badge
+                variant={
+                  String(submittedRelease.citation_status).toLowerCase().includes('paid')
+                    ? 'success'
+                    : 'warning'
+                }
+              >
+                {submittedRelease.citation_status}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div><strong className="text-slate-500 block">Plate / MOT No:</strong> {submittedRelease.plate_or_mot_number}</div>
+              <div><strong className="text-slate-500 block">Offence Type:</strong> {submittedRelease.offence_type || '—'}</div>
+              <div><strong className="text-slate-500 block">Vehicle:</strong> {[submittedRelease.vehicle_color, submittedRelease.vehicle_make, submittedRelease.vehicle_type].filter(Boolean).join(' ') || '—'}</div>
+              <div><strong className="text-slate-500 block">Department:</strong> {submittedRelease.department || '—'}</div>
+              <div><strong className="text-slate-500 block">Date Arrested:</strong> {submittedRelease.date_arrested || '—'}</div>
+              <div><strong className="text-slate-500 block">Released Date:</strong> {submittedRelease.released_date}</div>
+              <div><strong className="text-slate-500 block">Released To:</strong> {submittedRelease.released_to}</div>
+              <div><strong className="text-slate-500 block">Releasing Officer:</strong> {submittedRelease.officer_name}</div>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
