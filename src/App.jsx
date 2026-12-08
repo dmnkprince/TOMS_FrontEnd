@@ -13,6 +13,8 @@ import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
 import Dashboard from './pages/Dashboard';
 import IncidentRegister from './pages/IncidentRegister';
+import VehicleSeizure from './pages/VehicleSeizure';
+import VehicleRelease from './pages/VehicleRelease';
 import IncidentRecords from './pages/IncidentRecords';
 import AdminUserManagement from './pages/AdminUserManagement';
 import ExportReports from './pages/ExportReports';
@@ -76,6 +78,26 @@ function AppRoutes() {
           <ProtectedRoute allowedRoles={['agent', 'field_agent', 'supervisor']}>
             <DashboardLayout>
               <IncidentRegister />
+            </DashboardLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/impounds/seizure"
+        element={
+          <ProtectedRoute allowedRoles={['field_agent', 'supervisor', 'admin']}>
+            <DashboardLayout>
+              <VehicleSeizure />
+            </DashboardLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/impounds/release"
+        element={
+          <ProtectedRoute allowedRoles={['field_agent', 'supervisor', 'admin']}>
+            <DashboardLayout>
+              <VehicleRelease />
             </DashboardLayout>
           </ProtectedRoute>
         }

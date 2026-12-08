@@ -5,6 +5,8 @@ import {
   LayoutDashboard,
   FilePlus2,
   FileSpreadsheet,
+  ShieldAlert,
+  CheckSquare,
   Users2,
   UserCheck,
   Shield,
@@ -38,6 +40,18 @@ function Sidebar({ mobileOpen = false, setMobileOpen = () => {} }) {
       icon: FileSpreadsheet,
       end: true,
       roles: [ROLES.AGENT, ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.FIELD_AGENT],
+    },
+    {
+      to: '/impounds/seizure',
+      label: 'Vehicle Seizure',
+      icon: ShieldAlert,
+      roles: [ROLES.FIELD_AGENT, ROLES.SUPERVISOR, ROLES.ADMIN],
+    },
+    {
+      to: '/impounds/release',
+      label: 'Vehicle Release',
+      icon: CheckSquare,
+      roles: [ROLES.FIELD_AGENT, ROLES.SUPERVISOR, ROLES.ADMIN],
     },
     {
       to: '/admin/users',

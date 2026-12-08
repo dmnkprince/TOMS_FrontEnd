@@ -135,6 +135,8 @@ export const getIncidents = async (currentUser = null, params = {}) => {
         vehicleMake: s.vehicle_make || s.vehicleMake || '—',
         vehicleModel: s.vehicle_model || s.vehicleModel || '—',
         vehicleColor: s.vehicle_color || s.vehicleColor || '—',
+        vehicleNickname: s.vehicle_nickname || s.vehicleNickname || '—',
+        distinguishingFeatures: s.distinguishing_features || s.distinguishingFeatures || '—',
         time: s.time || formattedTime,
         offenceType:
           s.offences?.[0]?.title ||
@@ -219,6 +221,8 @@ export const createIncident = async (formData, currentUser = null) => {
     vehicleMake: (formData.vehicleMake || formData.vehicle_make || '').trim() || '—',
     vehicleModel: (formData.vehicleModel || formData.vehicle_model || '').trim() || '—',
     vehicleColor: (formData.vehicleColor || formData.vehicle_color || '').trim() || '—',
+    vehicleNickname: (formData.vehicleNickname || formData.vehicle_nickname || '').trim() || '—',
+    distinguishingFeatures: (formData.distinguishingFeatures || formData.distinguishing_features || '').trim() || '—',
     time: formData.time || systemTime,
     offenceType: formData.offenceType || formData.offence || 'General Violation',
     location: (formData.location || formData.manual_location || '').trim() || 'Unspecified Sector',

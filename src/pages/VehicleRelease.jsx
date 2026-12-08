@@ -1,0 +1,306 @@
+import React, { useState } from 'react';
+import { CheckSquare, Search, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Card, Button, Input } from '../components/ui';
+import {
+  compressImageToBase64,
+  lookupImpoundVehicle,
+  createRelease,
+} from '../services/impoundService';
+
+function VehicleRelease() {
+  const today = new Date().toISOString().slice(0, 10);
+  const [form, setForm] = useState({
+    seizure_id: '',
+    incident_reference_number: '',
+    plate_or_mot_number: '',
+    offence_type: '',
+    vehicle_type: '',
+    vehicle_make: '',
+    vehicle_color: '',
+    date_arrested: '',
+    released_date: today,
+    released_to: '',
+    officer_name: '',
+    department: '',
+    receipt_photo: '',
+    driver_photo: '',
+  });
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleLookup = async () => {
+    const q = form.plate_or_mot_number.trim();
+    if (!q) return;
+    setLookupLoading(true);
+    setFeedback(null);
+    try {
+      const { incident, seizure } = await lookupImpoundVehicle(q);
+      if (seizure || incident) {
+        setForm((prev) => ({
+          ...prev,
+          seizure_id: seizure?.id || prev.seizure_id,
+          incident_reference_number:
+            seizure?.incident_reference_number ||
+            incident?.reference_number ||
+            prev.incident_reference_number,
+          offence_type:
+            seizure?.offence_type || incident?.offence_titles || prev.offence_type,
+          vehicle_type:
+            seizure?.vehicle_type || incident?.vehicle_type || prev.vehicle_type,
+          vehicle_make:
+            seizure?.vehicle_make || incident?.vehicle_make || prev.vehicle_make,
+          vehicle_color:
+            seizure?.vehicle_color || incident?.vehicle_color || prev.vehicle_color,
+          date_arrested: seizure?.date_arrested || prev.date_arrested,
+          department: seizure?.department || prev.department,
+          driver_photo: seizure?.driver_photo || prev.driver_photo,
+        }));
+        setFeedback({
+          type: 'success',
+          text: seizure
+            ? 'Fetched details from Vehicle Seizure record.'
+            : 'Fetched vehicle details from Incident database.',
+        });
+      } else {
+        setFeedback({
+          type: 'info',
+          text: 'No matching seizure or incident found. You can enter details manually.',
+        });
+      }
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.message || 'Lookup failed.' });
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const handleReceiptChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const base64 = await compressImageToBase64(file);
+      setForm((prev) => ({ ...prev, receipt_photo: base64 }));
+    } catch {
+      setFeedback({ type: 'error', text: 'Could not process receipt photo.' });
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      await createRelease(form);
+      setFeedback({ type: 'success', text: 'Vehicle release recorded successfully.' });
+      setForm({
+        seizure_id: '',
+        incident_reference_number: '',
+        plate_or_mot_number: '',
+        offence_type: '',
+        vehicle_type: '',
+        vehicle_make: '',
+        vehicle_color: '',
+        date_arrested: '',
+        released_date: today,
+        released_to: '',
+        officer_name: '',
+        department: '',
+        receipt_photo: '',
+        driver_photo: '',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || err.message || 'Failed to record release.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center gap-3">
+        <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center justify-center shrink-0">
+          <CheckSquare size={24} />
+        </div>
+        <div>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Vehicle Release Form</h1>
+          <p className="text-xs sm:text-sm text-slate-500">
+            Fetch impounded vehicle details and record official release with receipt.
+          </p>
+        </div>
+      </div>
+
+      <Card>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {feedback && (
+            <div
+              className={`flex items-center gap-2 p-3 rounded-xl text-xs font-medium border ${
+                feedback.type === 'error'
+                  ? 'bg-rose-50 border-rose-200 text-rose-800'
+                  : feedback.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-slate-50 border-slate-200 text-slate-700'
+              }`}
+            >
+              {feedback.type === 'error' ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
+              <span>{feedback.text}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2 flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+              <div className="flex-1">
+                <Input
+                  label="Car Plate / MOT Number *"
+                  name="plate_or_mot_number"
+                  value={form.plate_or_mot_number}
+                  onChange={handleChange}
+                  placeholder="Enter Plate or MOT No (hyphens optional)"
+                  required
+                />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                icon={Search}
+                loading={lookupLoading}
+                onClick={handleLookup}
+              >
+                Fetch from DB
+              </Button>
+            </div>
+
+            <Input
+              label="Incident Reference Number"
+              name="incident_reference_number"
+              value={form.incident_reference_number}
+              onChange={handleChange}
+              placeholder="e.g. REF-ABC123-202612071200"
+            />
+            <Input
+              label="Offence Type"
+              name="offence_type"
+              value={form.offence_type}
+              onChange={handleChange}
+            />
+            <Input
+              label="Vehicle Type"
+              name="vehicle_type"
+              value={form.vehicle_type}
+              onChange={handleChange}
+            />
+            <Input
+              label="Vehicle Make"
+              name="vehicle_make"
+              value={form.vehicle_make}
+              onChange={handleChange}
+            />
+            <Input
+              label="Vehicle Color"
+              name="vehicle_color"
+              value={form.vehicle_color}
+              onChange={handleChange}
+            />
+            <Input
+              label="Date Arrested"
+              type="date"
+              name="date_arrested"
+              value={form.date_arrested}
+              onChange={handleChange}
+            />
+            <Input
+              label="Department"
+              name="department"
+              value={form.department}
+              onChange={handleChange}
+              placeholder="Fetched from seizure form"
+            />
+            <Input
+              label="Released Date *"
+              type="date"
+              name="released_date"
+              value={form.released_date}
+              onChange={handleChange}
+              required
+            />
+            <Input
+              label="Released To Whom *"
+              name="released_to"
+              value={form.released_to}
+              onChange={handleChange}
+              placeholder="Full name of recipient"
+              required
+            />
+            <Input
+              label="Name of Officer *"
+              name="officer_name"
+              value={form.officer_name}
+              onChange={handleChange}
+              placeholder="Releasing officer's name"
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                Picture of Receipt
+              </label>
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                  <Upload size={14} />
+                  Upload Receipt
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleReceiptChange}
+                    className="hidden"
+                  />
+                </label>
+                {form.receipt_photo && (
+                  <img
+                    src={form.receipt_photo}
+                    alt="Receipt preview"
+                    className="w-20 h-20 object-cover rounded-xl border border-slate-200"
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                Picture of Driver (from Seizure)
+              </label>
+              {form.driver_photo ? (
+                <img
+                  src={form.driver_photo}
+                  alt="Driver from seizure"
+                  className="w-20 h-20 object-cover rounded-xl border border-slate-200"
+                />
+              ) : (
+                <p className="text-xs text-slate-400">No driver photo loaded.</p>
+              )}
+            </div>
+          </div>
+
+          <div className="pt-2">
+            <Button type="submit" variant="primary" size="lg" loading={submitting}>
+              {submitting ? 'Saving Release...' : 'Submit Vehicle Release'}
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+export default VehicleRelease;

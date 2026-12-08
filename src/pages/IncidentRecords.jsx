@@ -1,7 +1,7 @@
 // src/pages/IncidentRecords.jsx
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { formatDate } from '../utils/formatters';
+import { formatDate, formatDateTime } from '../utils/formatters';
 import {
   Plus,
   Search,
@@ -46,6 +46,7 @@ function IncidentRecords() {
   const [motFilter, setMotFilter] = useState('');
   const [makeFilter, setMakeFilter] = useState('');
   const [modelFilter, setModelFilter] = useState('');
+  const [fieldColorFilter, setFieldColorFilter] = useState('');
   const [selectedOffence, setSelectedOffence] = useState('');
   const [selectedState, setSelectedState] = useState('');
   const [selectedVehicleType, setSelectedVehicleType] = useState('');
@@ -529,32 +530,144 @@ function IncidentRecords() {
                 Search by Plate Number, MOT Number, Brand Name (Make), or Color (hyphens optional).
               </p>
             </div>
-            <Input
-              icon={Search}
-              placeholder="Search Plate No, MOT No, Brand (Make), or Color..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-
-            {!search.trim() ? (
-              <div className="p-8 text-center rounded-xl bg-slate-50 border border-slate-200/80 text-slate-500 text-sm">
-                Enter a Plate Number, MOT Number, Brand Name, or Color above to search records.
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="w-full sm:w-48">
+                <Select
+                  value={searchMode}
+                  onChange={(e) => {
+                    setSearchMode(e.target.value);
+                    setSearch('');
+                  }}
+                  options={[
+                    { value: 'plate', label: 'Plate No' },
+                    { value: 'mot', label: 'MOT No' },
+                    { value: 'make', label: 'Brand (Make)' },
+                    { value: 'color', label: 'Color' },
+                    { value: 'advanced', label: 'Advanced Search' },
+                  ]}
+                />
               </div>
-            ) : (() => {
-              const term = search.trim().toLowerCase();
-              const termNoHyphen = stripHyphens(search.trim());
-              const fieldMatches = incidents.filter(
-                (row) =>
-                  stripHyphens(row.vehiclePlate).includes(termNoHyphen) ||
-                  stripHyphens(row.bodyNumber).includes(termNoHyphen) ||
-                  (row.vehicleMake || '').toLowerCase().includes(term) ||
-                  (row.vehicleColor || '').toLowerCase().includes(term)
-              );
+
+              {searchMode !== 'advanced' && (
+                <div className="flex-1">
+                  <Input
+                    icon={Search}
+                    placeholder={
+                      searchMode === 'plate'
+                        ? 'Search Plate No (hyphens optional)...'
+                        : searchMode === 'mot'
+                        ? 'Search MOT No (hyphens optional)...'
+                        : searchMode === 'make'
+                        ? 'Search Brand / Make (e.g. Toyota)...'
+                        : 'Search Color (e.g. Black)...'
+                    }
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+              )}
+            </div>
+
+            {searchMode === 'advanced' && (
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <Input
+                    placeholder="Plate No (hyphens optional)"
+                    value={plateFilter}
+                    onChange={(e) => setPlateFilter(e.target.value)}
+                  />
+                  <Input
+                    placeholder="MOT No (hyphens optional)"
+                    value={motFilter}
+                    onChange={(e) => setMotFilter(e.target.value)}
+                  />
+                  <Input
+                    placeholder="Brand / Make (e.g. Toyota)"
+                    value={makeFilter}
+                    onChange={(e) => setMakeFilter(e.target.value)}
+                  />
+                  <Input
+                    placeholder="Color (e.g. Black)"
+                    value={fieldColorFilter}
+                    onChange={(e) => setFieldColorFilter(e.target.value)}
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlateFilter('');
+                      setMotFilter('');
+                      setMakeFilter('');
+                      setFieldColorFilter('');
+                    }}
+                    className="text-xs font-bold text-slate-600 hover:text-slate-900 underline"
+                  >
+                    Clear Filters
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {(() => {
+              const hasInput =
+                searchMode === 'advanced'
+                  ? Boolean(
+                      plateFilter.trim() ||
+                        motFilter.trim() ||
+                        makeFilter.trim() ||
+                        fieldColorFilter.trim()
+                    )
+                  : Boolean(search.trim());
+
+              if (!hasInput) {
+                return (
+                  <div className="p-8 text-center rounded-xl bg-slate-50 border border-slate-200/80 text-slate-500 text-sm">
+                    {searchMode === 'advanced'
+                      ? 'Enter one or more fields above to search records.'
+                      : 'Enter a search term above to look up vehicle records.'}
+                  </div>
+                );
+              }
+
+              const fieldMatches = incidents.filter((row) => {
+                if (searchMode !== 'advanced') {
+                  const term = search.trim().toLowerCase();
+                  const termNoHyphen = stripHyphens(search.trim());
+                  switch (searchMode) {
+                    case 'plate':
+                      return stripHyphens(row.vehiclePlate).includes(termNoHyphen);
+                    case 'mot':
+                      return stripHyphens(row.bodyNumber).includes(termNoHyphen);
+                    case 'make':
+                      return (row.vehicleMake || '').toLowerCase().includes(term);
+                    case 'color':
+                      return (row.vehicleColor || '').toLowerCase().includes(term);
+                    default:
+                      return true;
+                  }
+                }
+
+                const matchesPlate =
+                  !plateFilter.trim() ||
+                  stripHyphens(row.vehiclePlate).includes(stripHyphens(plateFilter));
+                const matchesMot =
+                  !motFilter.trim() ||
+                  stripHyphens(row.bodyNumber).includes(stripHyphens(motFilter));
+                const matchesMake =
+                  !makeFilter.trim() ||
+                  (row.vehicleMake || '').toLowerCase().includes(makeFilter.trim().toLowerCase());
+                const matchesColor =
+                  !fieldColorFilter.trim() ||
+                  (row.vehicleColor || '').toLowerCase().includes(fieldColorFilter.trim().toLowerCase());
+
+                return matchesPlate && matchesMot && matchesMake && matchesColor;
+              });
 
               if (fieldMatches.length === 0) {
                 return (
                   <div className="p-8 text-center rounded-xl bg-slate-50 border border-slate-200/80 text-slate-500 text-sm">
-                    No matching record found for "{search.trim()}".
+                    No matching record found.
                   </div>
                 );
               }
@@ -1105,6 +1218,24 @@ function IncidentRecords() {
                   </span>
                 </div>
               </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                    Vehicle Nickname
+                  </span>
+                  <span className="text-sm font-semibold text-slate-800">
+                    {activeRecord.vehicleNickname || activeRecord.vehicle_nickname || '—'}
+                  </span>
+                </div>
+                <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                    Distinguishing Features
+                  </span>
+                  <span className="text-sm font-semibold text-slate-800">
+                    {activeRecord.distinguishingFeatures || activeRecord.distinguishing_features || '—'}
+                  </span>
+                </div>
+              </div>
             </div>
 
             {/* Timing & Location Grid */}
@@ -1188,8 +1319,13 @@ function IncidentRecords() {
                   <Shield size={14} className="text-emerald-700" />
                   Recorded By:
                 </span>
-                <span className="font-semibold text-slate-800">
+                <span className="font-semibold text-slate-800 text-right">
                   {activeRecord.registered_by}
+                  {activeRecord.created_at && (
+                    <span className="font-normal text-slate-500 ml-2">
+                      • {formatDateTime(activeRecord.created_at)}
+                    </span>
+                  )}
                 </span>
               </div>
             )}

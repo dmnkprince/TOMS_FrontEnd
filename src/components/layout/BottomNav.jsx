@@ -5,6 +5,8 @@ import {
   LayoutDashboard,
   FilePlus2,
   FileSpreadsheet,
+  ShieldAlert,
+  CheckSquare,
   UserCheck,
   Users2,
 } from 'lucide-react';
@@ -28,6 +30,18 @@ function BottomNav() {
       label: 'Report',
       icon: FileSpreadsheet,
       roles: [ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.AGENT, ROLES.FIELD_AGENT],
+    },
+    {
+      to: '/impounds/seizure',
+      label: 'Seizure',
+      icon: ShieldAlert,
+      roles: [ROLES.FIELD_AGENT, ROLES.SUPERVISOR, ROLES.ADMIN],
+    },
+    {
+      to: '/impounds/release',
+      label: 'Release',
+      icon: CheckSquare,
+      roles: [ROLES.FIELD_AGENT, ROLES.SUPERVISOR, ROLES.ADMIN],
     },
     {
       to: '/incidents/register',
