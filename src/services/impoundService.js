@@ -33,7 +33,7 @@ export async function lookupImpoundVehicle(query) {
     return res.data?.data || { incident: null, seizure: null };
   } catch (err) {
     if (err.response?.status === 404 || !err.response) {
-      const clean = String(query || '').trim().toUpperCase().replace(/-/g, '');
+      const clean = String(query || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
       const incRes = await getIncidents();
       const incidents = Array.isArray(incRes)
         ? incRes
@@ -43,9 +43,9 @@ export async function lookupImpoundVehicle(query) {
         ? incRes.data
         : [];
       const match = incidents.find((item) => {
-        const ref = String(item.reference_number || item.id || '').toUpperCase().replace(/-/g, '');
-        const plate = String(item.vehiclePlate || '').toUpperCase().replace(/-/g, '');
-        const mot = String(item.bodyNumber || '').toUpperCase().replace(/-/g, '');
+        const ref = String(item.reference_number || item.id || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const plate = String(item.vehiclePlate || item.plate_number || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const mot = String(item.bodyNumber || item.body_number || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
         return ref === clean || plate === clean || mot === clean;
       });
       if (match) {
