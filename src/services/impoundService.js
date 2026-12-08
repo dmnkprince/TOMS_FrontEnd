@@ -94,7 +94,13 @@ export async function lookupImpoundVehicle(query) {
 }
 
 export async function createSeizure(payload) {
-  const res = await apiClient.post('/impounds/seizures', payload);
+  const plateOrMot =
+    payload.plate_or_mot_number ||
+    [payload.plate_number, payload.mot_number].filter(Boolean).join(' / ');
+  const res = await apiClient.post('/impounds/seizures', {
+    ...payload,
+    plate_or_mot_number: plateOrMot,
+  });
   return res.data;
 }
 
@@ -104,7 +110,13 @@ export async function getSeizures() {
 }
 
 export async function createRelease(payload) {
-  const res = await apiClient.post('/impounds/releases', payload);
+  const plateOrMot =
+    payload.plate_or_mot_number ||
+    [payload.plate_number, payload.mot_number].filter(Boolean).join(' / ');
+  const res = await apiClient.post('/impounds/releases', {
+    ...payload,
+    plate_or_mot_number: plateOrMot,
+  });
   return res.data;
 }
 

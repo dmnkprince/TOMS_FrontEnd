@@ -17,7 +17,8 @@ function VehicleSeizure() {
   const today = new Date().toISOString().slice(0, 10);
   const [form, setForm] = useState({
     incident_reference_number: '',
-    plate_or_mot_number: '',
+    plate_number: '',
+    mot_number: '',
     offence_type: '',
     vehicle_type: '',
     vehicle_make: '',
@@ -39,20 +40,21 @@ function VehicleSeizure() {
   };
 
   const handleLookup = async () => {
-    const q = form.incident_reference_number.trim() || form.plate_or_mot_number.trim();
+    const q =
+      form.incident_reference_number.trim() ||
+      form.plate_number.trim() ||
+      form.mot_number.trim();
     if (!q) return;
     setLookupLoading(true);
     setFeedback(null);
     try {
       const { incident } = await lookupImpoundVehicle(q);
       if (incident) {
-        const plateOrMot = [incident.plate_number, incident.body_number]
-          .filter(Boolean)
-          .join(' / ');
         setForm((prev) => ({
           ...prev,
           incident_reference_number: incident.reference_number || prev.incident_reference_number,
-          plate_or_mot_number: plateOrMot || prev.plate_or_mot_number,
+          plate_number: incident.plate_number || prev.plate_number,
+          mot_number: incident.body_number || prev.mot_number,
           offence_type: incident.offence_titles || prev.offence_type,
           vehicle_type: incident.vehicle_type || prev.vehicle_type,
           vehicle_make: incident.vehicle_make || prev.vehicle_make,
@@ -85,14 +87,23 @@ function VehicleSeizure() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitting(true);
     setFeedback(null);
+    if (!form.plate_number.trim() && !form.mot_number.trim()) {
+      setFeedback({ type: 'error', text: 'Please enter a Plate Number or MOT Number.' });
+      return;
+    }
+    if (form.date_arrested && form.date_arrested > today) {
+      setFeedback({ type: 'error', text: 'Date arrested cannot be in the future.' });
+      return;
+    }
+    setSubmitting(true);
     try {
       await createSeizure(form);
       setFeedback({ type: 'success', text: 'Vehicle seizure recorded successfully.' });
       setForm({
         incident_reference_number: '',
-        plate_or_mot_number: '',
+        plate_number: '',
+        mot_number: '',
         offence_type: '',
         vehicle_type: '',
         vehicle_make: '',
@@ -168,40 +179,52 @@ function VehicleSeizure() {
             </div>
 
             <Input
-              label="Car Plate / MOT Number *"
-              name="plate_or_mot_number"
-              value={form.plate_or_mot_number}
-              onChange={handleChange}
-              placeholder="e.g. ABC-123XY / MOT-456"
-              required
+              label="Car Plate Number"
+              name="plate_number"
+              value={form.plate_number}
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
+            />
+            <Input
+              label="MOT Number"
+              name="mot_number"
+              value={form.mot_number}
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
             />
             <Input
               label="Offence Type"
               name="offence_type"
               value={form.offence_type}
-              onChange={handleChange}
-              placeholder="e.g. Speeding, Expired Licence"
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
             />
             <Input
               label="Vehicle Type"
               name="vehicle_type"
               value={form.vehicle_type}
-              onChange={handleChange}
-              placeholder="e.g. Car, Bus, Truck"
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
             />
             <Input
               label="Vehicle Make"
               name="vehicle_make"
               value={form.vehicle_make}
-              onChange={handleChange}
-              placeholder="e.g. Toyota, Honda"
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
             />
             <Input
               label="Vehicle Color"
               name="vehicle_color"
               value={form.vehicle_color}
-              onChange={handleChange}
-              placeholder="e.g. Black, Silver"
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
             />
             <Input
               label="Driver's Name *"
@@ -223,6 +246,7 @@ function VehicleSeizure() {
               type="date"
               name="date_arrested"
               value={form.date_arrested}
+              max={today}
               onChange={handleChange}
               required
             />

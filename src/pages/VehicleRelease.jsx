@@ -12,7 +12,8 @@ function VehicleRelease() {
   const [form, setForm] = useState({
     seizure_id: '',
     incident_reference_number: '',
-    plate_or_mot_number: '',
+    plate_number: '',
+    mot_number: '',
     offence_type: '',
     vehicle_type: '',
     vehicle_make: '',
@@ -22,6 +23,7 @@ function VehicleRelease() {
     released_to: '',
     officer_name: '',
     department: '',
+    amount_cited: '',
     citation_status: 'Paid / Cleared',
     receipt_photo: '',
     driver_photo: '',
@@ -37,7 +39,10 @@ function VehicleRelease() {
   };
 
   const handleLookup = async () => {
-    const q = form.plate_or_mot_number.trim();
+    const q =
+      form.plate_number.trim() ||
+      form.mot_number.trim() ||
+      form.incident_reference_number.trim();
     if (!q) return;
     setLookupLoading(true);
     setFeedback(null);
@@ -51,6 +56,10 @@ function VehicleRelease() {
             seizure?.incident_reference_number ||
             incident?.reference_number ||
             prev.incident_reference_number,
+          plate_number:
+            seizure?.plate_number || incident?.plate_number || prev.plate_number,
+          mot_number:
+            seizure?.mot_number || incident?.body_number || prev.mot_number,
           offence_type:
             seizure?.offence_type || incident?.offence_titles || prev.offence_type,
           vehicle_type:
@@ -61,6 +70,10 @@ function VehicleRelease() {
             seizure?.vehicle_color || incident?.vehicle_color || prev.vehicle_color,
           date_arrested: seizure?.date_arrested || prev.date_arrested,
           department: seizure?.department || prev.department,
+          amount_cited:
+            seizure?.fine_amount !== undefined && seizure?.fine_amount !== null
+              ? String(seizure.fine_amount)
+              : prev.amount_cited,
           driver_photo: seizure?.driver_photo || prev.driver_photo,
         }));
         setFeedback({
@@ -95,8 +108,20 @@ function VehicleRelease() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitting(true);
     setFeedback(null);
+    if (!form.plate_number.trim() && !form.mot_number.trim()) {
+      setFeedback({ type: 'error', text: 'Please enter a Plate Number or MOT Number.' });
+      return;
+    }
+    if (form.date_arrested && form.date_arrested > today) {
+      setFeedback({ type: 'error', text: 'Date arrested cannot be in the future.' });
+      return;
+    }
+    if (form.released_date && form.released_date > today) {
+      setFeedback({ type: 'error', text: 'Released date cannot be in the future.' });
+      return;
+    }
+    setSubmitting(true);
     try {
       await createRelease(form);
       setSubmittedRelease({ ...form });
@@ -104,7 +129,8 @@ function VehicleRelease() {
       setForm({
         seizure_id: '',
         incident_reference_number: '',
-        plate_or_mot_number: '',
+        plate_number: '',
+        mot_number: '',
         offence_type: '',
         vehicle_type: '',
         vehicle_make: '',
@@ -114,6 +140,7 @@ function VehicleRelease() {
         released_to: '',
         officer_name: '',
         department: '',
+        amount_cited: '',
         citation_status: 'Paid / Cleared',
         receipt_photo: '',
         driver_photo: '',
@@ -163,12 +190,11 @@ function VehicleRelease() {
             <div className="sm:col-span-2 flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
               <div className="flex-1">
                 <Input
-                  label="Car Plate / MOT Number *"
-                  name="plate_or_mot_number"
-                  value={form.plate_or_mot_number}
+                  label="Incident Reference Number"
+                  name="incident_reference_number"
+                  value={form.incident_reference_number}
                   onChange={handleChange}
-                  placeholder="Enter Plate or MOT No (hyphens optional)"
-                  required
+                  placeholder="Enter Incident Reference ID (e.g. REF-ABC123-202612071200)"
                 />
               </div>
               <Button
@@ -183,41 +209,59 @@ function VehicleRelease() {
             </div>
 
             <Input
-              label="Incident Reference Number"
-              name="incident_reference_number"
-              value={form.incident_reference_number}
-              onChange={handleChange}
-              placeholder="e.g. REF-ABC123-202612071200"
+              label="Car Plate Number"
+              name="plate_number"
+              value={form.plate_number}
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
+            />
+            <Input
+              label="MOT Number"
+              name="mot_number"
+              value={form.mot_number}
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
             />
             <Input
               label="Offence Type"
               name="offence_type"
               value={form.offence_type}
-              onChange={handleChange}
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
             />
             <Input
               label="Vehicle Type"
               name="vehicle_type"
               value={form.vehicle_type}
-              onChange={handleChange}
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
             />
             <Input
               label="Vehicle Make"
               name="vehicle_make"
               value={form.vehicle_make}
-              onChange={handleChange}
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
             />
             <Input
               label="Vehicle Color"
               name="vehicle_color"
               value={form.vehicle_color}
-              onChange={handleChange}
+              readOnly
+              className="bg-slate-50 cursor-not-allowed"
+              placeholder="Fetched from DB"
             />
             <Input
               label="Date Arrested"
               type="date"
               name="date_arrested"
               value={form.date_arrested}
+              max={today}
               onChange={handleChange}
             />
             <Input
@@ -228,10 +272,19 @@ function VehicleRelease() {
               placeholder="Fetched from seizure form"
             />
             <Input
+              label="Amount Cited (₦)"
+              type="number"
+              name="amount_cited"
+              value={form.amount_cited}
+              onChange={handleChange}
+              placeholder="e.g. 15000"
+            />
+            <Input
               label="Released Date *"
               type="date"
               name="released_date"
               value={form.released_date}
+              max={today}
               onChange={handleChange}
               required
             />
@@ -346,8 +399,10 @@ function VehicleRelease() {
               </Badge>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div><strong className="text-slate-500 block">Plate / MOT No:</strong> {submittedRelease.plate_or_mot_number}</div>
+              <div><strong className="text-slate-500 block">Plate Number:</strong> {submittedRelease.plate_number || '—'}</div>
+              <div><strong className="text-slate-500 block">MOT Number:</strong> {submittedRelease.mot_number || '—'}</div>
               <div><strong className="text-slate-500 block">Offence Type:</strong> {submittedRelease.offence_type || '—'}</div>
+              <div><strong className="text-slate-500 block">Amount Cited:</strong> ₦{Number(submittedRelease.amount_cited || 0).toLocaleString()}</div>
               <div><strong className="text-slate-500 block">Vehicle:</strong> {[submittedRelease.vehicle_color, submittedRelease.vehicle_make, submittedRelease.vehicle_type].filter(Boolean).join(' ') || '—'}</div>
               <div><strong className="text-slate-500 block">Department:</strong> {submittedRelease.department || '—'}</div>
               <div><strong className="text-slate-500 block">Date Arrested:</strong> {submittedRelease.date_arrested || '—'}</div>
@@ -355,6 +410,30 @@ function VehicleRelease() {
               <div><strong className="text-slate-500 block">Released To:</strong> {submittedRelease.released_to}</div>
               <div><strong className="text-slate-500 block">Releasing Officer:</strong> {submittedRelease.officer_name}</div>
             </div>
+            {(submittedRelease.driver_photo || submittedRelease.receipt_photo) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                {submittedRelease.driver_photo && (
+                  <div>
+                    <strong className="text-xs text-slate-500 block mb-1">Driver Photo</strong>
+                    <img
+                      src={submittedRelease.driver_photo}
+                      alt="Driver"
+                      className="w-24 h-24 object-cover rounded-xl border border-slate-200"
+                    />
+                  </div>
+                )}
+                {submittedRelease.receipt_photo && (
+                  <div>
+                    <strong className="text-xs text-slate-500 block mb-1">Receipt Photo</strong>
+                    <img
+                      src={submittedRelease.receipt_photo}
+                      alt="Receipt"
+                      className="w-24 h-24 object-cover rounded-xl border border-slate-200"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </Modal>
       )}
