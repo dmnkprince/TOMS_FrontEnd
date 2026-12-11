@@ -47,7 +47,7 @@ async function lookupFromIncidentsFallback(query) {
     ? incRes.data
     : [];
 
-  const match = incidents.find((item) => {
+  const matches = incidents.filter((item) => {
     const ref = String(item.reference_number || item.id || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const plate = String(item.vehiclePlate || item.plate_number || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const mot = String(item.bodyNumber || item.body_number || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -56,13 +56,13 @@ async function lookupFromIncidentsFallback(query) {
       plate === clean ||
       mot === clean ||
       (extractedId && (plate === extractedId || mot === extractedId)) ||
-      (clean.length >= 4 && (ref.includes(clean) || plate.includes(clean) || mot.includes(clean)))
+      (clean.length >= 2 && (ref.includes(clean) || plate.includes(clean) || mot.includes(clean)))
     );
   });
 
-  if (!match) return null;
+  if (matches.length === 0) return [];
 
-  return {
+  return matches.map((match) => ({
     reference_number: match.reference_number || match.id,
     plate_number: match.vehiclePlate !== '—' ? match.vehiclePlate : '',
     body_number: match.bodyNumber !== '—' ? match.bodyNumber : '',
@@ -70,24 +70,36 @@ async function lookupFromIncidentsFallback(query) {
     vehicle_type: match.vehicleType !== '—' ? match.vehicleType : '',
     vehicle_make: match.vehicleMake !== '—' ? match.vehicleMake : '',
     vehicle_color: match.vehicleColor !== '—' ? match.vehicleColor : '',
-  };
+    incident_date: match.date || '',
+    status: match.status || 'recorded',
+  }));
 }
 
-export async function lookupImpoundVehicle(query) {
+export async function lookupImpoundVehicle(query, mode = 'reference') {
   try {
-    const res = await apiClient.get('/impounds/lookup', { params: { query } });
-    const data = res.data?.data || { incident: null, seizure: null };
-    if (!data.incident) {
-      const localMatch = await lookupFromIncidentsFallback(query);
-      if (localMatch) {
-        return { incident: localMatch, seizure: data.seizure || null };
+    const res = await apiClient.get('/impounds/lookup', { params: { query, mode } });
+    const data = res.data?.data || { incident: null, incidents: [], seizure: null, seizures: [] };
+    if (!data.incident && (!data.incidents || data.incidents.length === 0)) {
+      const localMatches = await lookupFromIncidentsFallback(query);
+      if (localMatches.length > 0) {
+        return {
+          incident: localMatches[0],
+          incidents: localMatches,
+          seizure: data.seizure || null,
+          seizures: data.seizures || [],
+        };
       }
     }
     return data;
   } catch (err) {
     if (err.response?.status === 404 || !err.response) {
-      const localMatch = await lookupFromIncidentsFallback(query);
-      return { incident: localMatch, seizure: null };
+      const localMatches = await lookupFromIncidentsFallback(query);
+      return {
+        incident: localMatches[0] || null,
+        incidents: localMatches,
+        seizure: null,
+        seizures: [],
+      };
     }
     throw err;
   }

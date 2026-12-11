@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Search } from 'lucide-react';
 import { Button, Input, Select } from '../ui';
 
@@ -8,21 +8,39 @@ const SEARCH_MODES = [
   { value: 'mot', label: 'MOT No' },
 ];
 
-export default function ImpoundLookupBar({ onSearch, loading = false }) {
+export default function ImpoundLookupBar({ onSearch, onClear, loading = false }) {
   const [mode, setMode] = useState('reference');
   const [query, setQuery] = useState('');
+  const isLiveMode = mode === 'plate' || mode === 'mot';
+  const onSearchRef = useRef(onSearch);
+  const onClearRef = useRef(onClear);
+  onSearchRef.current = onSearch;
+  onClearRef.current = onClear;
 
   const placeholder =
     mode === 'reference'
       ? 'Enter Incident ID or Reference No (e.g. REF-...)...'
       : mode === 'plate'
-      ? 'Enter Plate No (hyphens optional)...'
-      : 'Enter MOT / Body No...';
+      ? 'Type Plate No to filter (hyphens optional)...'
+      : 'Type MOT / Body No to filter...';
+
+  useEffect(() => {
+    if (!isLiveMode) return;
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      onClearRef.current?.();
+      return;
+    }
+    const timer = setTimeout(() => {
+      onSearchRef.current(trimmed, mode);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query, mode, isLiveMode]);
 
   const handleTrigger = () => {
     const trimmed = query.trim();
     if (!trimmed || loading) return;
-    onSearch(trimmed);
+    onSearch(trimmed, mode);
   };
 
   const handleKeyDown = (e) => {
@@ -44,6 +62,7 @@ export default function ImpoundLookupBar({ onSearch, loading = false }) {
             onChange={(e) => {
               setMode(e.target.value);
               setQuery('');
+              onClear?.();
             }}
             options={SEARCH_MODES}
           />

@@ -33,6 +33,7 @@ function VehicleSeizure() {
   });
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupMatches, setLookupMatches] = useState([]);
+  const [hasSelectedRecord, setHasSelectedRecord] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
@@ -63,10 +64,11 @@ function VehicleSeizure() {
       vehicle_color: inc.vehicle_color || prev.vehicle_color,
     }));
     setLookupMatches([]);
+    setHasSelectedRecord(true);
     setFeedback({ type: 'success', text: 'Vehicle details fetched from database.' });
   };
 
-  const handleLookup = async (customQuery) => {
+  const handleLookup = async (customQuery, mode = 'reference') => {
     const q =
       typeof customQuery === 'string'
         ? customQuery.trim()
@@ -77,14 +79,16 @@ function VehicleSeizure() {
     setLookupLoading(true);
     setFeedback(null);
     setLookupMatches([]);
+    setHasSelectedRecord(false);
     try {
-      const { incident, incidents = [], seizure, seizures = [] } = await lookupImpoundVehicle(q);
+      const { incident, incidents = [], seizure, seizures = [] } = await lookupImpoundVehicle(q, mode);
       const list = incidents.length > 0 ? incidents : incident ? [incident] : [];
-      if (list.length > 1) {
+      const isLiveFilter = mode === 'plate' || mode === 'mot';
+      if (list.length > 1 || (isLiveFilter && list.length === 1)) {
         setLookupMatches(list.map((inc) => ({ ...inc, _activeSeizures: seizures })));
         setFeedback({
           type: 'info',
-          text: `Found ${list.length} matching records. Select one below to auto-fill.`,
+          text: `Found ${list.length} matching ${list.length === 1 ? 'record' : 'records'}. Click Select below to auto-fill.`,
         });
       } else if (list.length === 1) {
         applyIncidentMatch(list[0], seizures.length > 0 ? seizures : seizure ? [seizure] : []);
@@ -131,6 +135,7 @@ function VehicleSeizure() {
     setSubmitting(true);
     try {
       await createSeizure(form);
+      setHasSelectedRecord(false);
       setFeedback({ type: 'success', text: 'Vehicle seizure recorded successfully.' });
       setForm({
         incident_reference_number: '',
@@ -173,7 +178,14 @@ function VehicleSeizure() {
 
       <Card>
         <form onSubmit={handleSubmit} className="space-y-5">
-          <ImpoundLookupBar onSearch={handleLookup} loading={lookupLoading} />
+          <ImpoundLookupBar
+            onSearch={handleLookup}
+            onClear={() => {
+              setLookupMatches([]);
+              setHasSelectedRecord(false);
+            }}
+            loading={lookupLoading}
+          />
 
           {lookupMatches.length > 0 && (
             <div className="space-y-2">
@@ -245,6 +257,8 @@ function VehicleSeizure() {
             </div>
           )}
 
+          {hasSelectedRecord && (
+            <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2 flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
               <div className="flex-1">
@@ -387,6 +401,8 @@ function VehicleSeizure() {
               {submitting ? 'Saving Seizure...' : 'Submit Vehicle Seizure'}
             </Button>
           </div>
+            </>
+          )}
         </form>
       </Card>
     </div>

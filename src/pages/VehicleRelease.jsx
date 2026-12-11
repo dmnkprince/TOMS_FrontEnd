@@ -31,6 +31,7 @@ function VehicleRelease() {
   });
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupMatches, setLookupMatches] = useState([]);
+  const [hasSelectedRecord, setHasSelectedRecord] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [submittedRelease, setSubmittedRelease] = useState(null);
@@ -77,6 +78,7 @@ function VehicleRelease() {
       driver_photo: sz?.driver_photo || prev.driver_photo,
     }));
     setLookupMatches([]);
+    setHasSelectedRecord(true);
     setFeedback({
       type: 'success',
       text: sz
@@ -85,7 +87,7 @@ function VehicleRelease() {
     });
   };
 
-  const handleLookup = async (customQuery) => {
+  const handleLookup = async (customQuery, mode = 'reference') => {
     const q =
       typeof customQuery === 'string'
         ? customQuery.trim()
@@ -96,14 +98,21 @@ function VehicleRelease() {
     setLookupLoading(true);
     setFeedback(null);
     setLookupMatches([]);
+    setHasSelectedRecord(false);
     try {
-      const { incident, seizure, seizures = [] } = await lookupImpoundVehicle(q);
+      const { incident, seizure, seizures = [] } = await lookupImpoundVehicle(q, mode);
       const seizureList = seizures.length > 0 ? seizures : seizure ? [seizure] : [];
-      if (seizureList.length > 1) {
+      const isLiveFilter = mode === 'plate' || mode === 'mot';
+      if (seizureList.length > 1 || (isLiveFilter && seizureList.length === 1)) {
         setLookupMatches(seizureList);
         setFeedback({
           type: 'info',
-          text: `Found ${seizureList.length} active seizure records. Select one below to release.`,
+          text: `Found ${seizureList.length} active ${seizureList.length === 1 ? 'seizure' : 'seizures'}. Click Select below to release.`,
+        });
+      } else if (isLiveFilter && seizureList.length === 0) {
+        setFeedback({
+          type: 'info',
+          text: 'No active impound/seizure found for this vehicle.',
         });
       } else if (seizureList.length === 1 || incident) {
         applyReleaseMatch(seizureList[0] || null, incident);
@@ -200,7 +209,14 @@ function VehicleRelease() {
 
       <Card>
         <form onSubmit={handleSubmit} className="space-y-5">
-          <ImpoundLookupBar onSearch={handleLookup} loading={lookupLoading} />
+          <ImpoundLookupBar
+            onSearch={handleLookup}
+            onClear={() => {
+              setLookupMatches([]);
+              setHasSelectedRecord(false);
+            }}
+            loading={lookupLoading}
+          />
 
           {lookupMatches.length > 0 && (
             <div className="space-y-2">
@@ -257,6 +273,8 @@ function VehicleRelease() {
             </div>
           )}
 
+          {hasSelectedRecord && (
+            <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2 flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
               <div className="flex-1">
@@ -435,6 +453,8 @@ function VehicleRelease() {
               {submitting ? 'Saving Release...' : 'Submit Vehicle Release'}
             </Button>
           </div>
+            </>
+          )}
         </form>
       </Card>
 
