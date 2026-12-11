@@ -38,7 +38,7 @@ async function lookupFromIncidentsFallback(query) {
       ? refParts.slice(1, -1).join('').replace(/[^A-Z0-9]/g, '')
       : clean;
 
-  const incRes = await getIncidents({ limit: 100 });
+  const incRes = await getIncidents(null, { limit: 100 });
   const incidents = Array.isArray(incRes)
     ? incRes
     : Array.isArray(incRes?.incidents)
