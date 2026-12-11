@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ShieldAlert, Search, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
-import { Card, Button, Input, Select } from '../components/ui';
+import { Card, Button, Input, Select, Badge } from '../components/ui';
 import ImpoundLookupBar from '../components/incidents/ImpoundLookupBar';
 import {
   compressImageToBase64,
@@ -32,12 +32,38 @@ function VehicleSeizure() {
     department: 'Doo-Akpor Base',
   });
   const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupMatches, setLookupMatches] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const applyIncidentMatch = (inc, activeSeizures = []) => {
+    const matchingSeizure = activeSeizures.find(
+      (s) => s.incident_reference_number && s.incident_reference_number === inc.reference_number
+    );
+    if (matchingSeizure) {
+      setFeedback({
+        type: 'error',
+        text: `This incident already has an active impound record (ID: ${matchingSeizure.id}, arrested ${matchingSeizure.date_arrested}).`,
+      });
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      incident_reference_number: inc.reference_number || prev.incident_reference_number,
+      plate_number: inc.plate_number || prev.plate_number,
+      mot_number: inc.body_number || prev.mot_number,
+      offence_type: inc.offence_titles || prev.offence_type,
+      vehicle_type: inc.vehicle_type || prev.vehicle_type,
+      vehicle_make: inc.vehicle_make || prev.vehicle_make,
+      vehicle_color: inc.vehicle_color || prev.vehicle_color,
+    }));
+    setLookupMatches([]);
+    setFeedback({ type: 'success', text: 'Vehicle details fetched from database.' });
   };
 
   const handleLookup = async (customQuery) => {
@@ -50,25 +76,23 @@ function VehicleSeizure() {
     if (!q) return;
     setLookupLoading(true);
     setFeedback(null);
+    setLookupMatches([]);
     try {
-      const { incident, seizure } = await lookupImpoundVehicle(q);
-      if (seizure) {
+      const { incident, incidents = [], seizure, seizures = [] } = await lookupImpoundVehicle(q);
+      const list = incidents.length > 0 ? incidents : incident ? [incident] : [];
+      if (list.length > 1) {
+        setLookupMatches(list.map((inc) => ({ ...inc, _activeSeizures: seizures })));
+        setFeedback({
+          type: 'info',
+          text: `Found ${list.length} matching records. Select one below to auto-fill.`,
+        });
+      } else if (list.length === 1) {
+        applyIncidentMatch(list[0], seizures.length > 0 ? seizures : seizure ? [seizure] : []);
+      } else if (seizure) {
         setFeedback({
           type: 'error',
           text: `This vehicle already has an active impound record (ID: ${seizure.id}, arrested ${seizure.date_arrested}).`,
         });
-      } else if (incident) {
-        setForm((prev) => ({
-          ...prev,
-          incident_reference_number: incident.reference_number || prev.incident_reference_number,
-          plate_number: incident.plate_number || prev.plate_number,
-          mot_number: incident.body_number || prev.mot_number,
-          offence_type: incident.offence_titles || prev.offence_type,
-          vehicle_type: incident.vehicle_type || prev.vehicle_type,
-          vehicle_make: incident.vehicle_make || prev.vehicle_make,
-          vehicle_color: incident.vehicle_color || prev.vehicle_color,
-        }));
-        setFeedback({ type: 'success', text: 'Vehicle details fetched from database.' });
       } else {
         setFeedback({
           type: 'info',
@@ -150,6 +174,62 @@ function VehicleSeizure() {
       <Card>
         <form onSubmit={handleSubmit} className="space-y-5">
           <ImpoundLookupBar onSearch={handleLookup} loading={lookupLoading} />
+
+          {lookupMatches.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs text-slate-600 font-medium">
+                Found <span className="font-bold text-slate-900">{lookupMatches.length}</span> matching records
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {lookupMatches.map((item, idx) => {
+                  const st = String(item.status || '').toLowerCase();
+                  return (
+                    <div
+                      key={item.reference_number || idx}
+                      className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-emerald-200 bg-white shadow-sm"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-bold text-slate-900 text-sm">
+                            {item.plate_number || '—'}
+                          </span>
+                          {item.body_number && (
+                            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                              MOT: {item.body_number}
+                            </span>
+                          )}
+                          {st === 'paid' ? (
+                            <Badge variant="success">Paid / Cleared</Badge>
+                          ) : st === 'cited' ? (
+                            <Badge variant="warning">Cited (Unpaid)</Badge>
+                          ) : (
+                            <Badge variant="neutral">Uncited</Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600 truncate">
+                          {[item.vehicle_color, item.vehicle_make, item.vehicle_type]
+                            .filter(Boolean)
+                            .join(' ') || '—'}
+                        </p>
+                        <p className="text-xs font-medium text-emerald-800 truncate">
+                          {item.offence_titles || 'Traffic Violation'} •{' '}
+                          {item.incident_date ? String(item.incident_date).slice(0, 10) : '—'}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => applyIncidentMatch(item, item._activeSeizures || [])}
+                      >
+                        Select
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {feedback && (
             <div
               className={`flex items-center gap-2 p-3 rounded-xl text-xs font-medium border ${

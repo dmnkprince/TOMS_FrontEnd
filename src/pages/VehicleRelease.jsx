@@ -30,6 +30,7 @@ function VehicleRelease() {
     driver_photo: '',
   });
   const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupMatches, setLookupMatches] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [submittedRelease, setSubmittedRelease] = useState(null);
@@ -45,6 +46,45 @@ function VehicleRelease() {
     }));
   };
 
+  const applyReleaseMatch = (sz, inc = null) => {
+    setForm((prev) => ({
+      ...prev,
+      seizure_id: sz?.id || prev.seizure_id,
+      incident_reference_number:
+        sz?.incident_reference_number ||
+        inc?.reference_number ||
+        prev.incident_reference_number,
+      plate_number:
+        sz?.plate_number ||
+        inc?.plate_number ||
+        sz?.plate_or_mot_number?.split('/')[0]?.trim() ||
+        prev.plate_number,
+      mot_number:
+        sz?.mot_number ||
+        inc?.body_number ||
+        sz?.plate_or_mot_number?.split('/')[1]?.trim() ||
+        prev.mot_number,
+      offence_type: sz?.offence_type || inc?.offence_titles || prev.offence_type,
+      vehicle_type: sz?.vehicle_type || inc?.vehicle_type || prev.vehicle_type,
+      vehicle_make: sz?.vehicle_make || inc?.vehicle_make || prev.vehicle_make,
+      vehicle_color: sz?.vehicle_color || inc?.vehicle_color || prev.vehicle_color,
+      date_arrested: sz?.date_arrested || prev.date_arrested,
+      department: sz?.department || prev.department,
+      amount_cited:
+        sz?.fine_amount !== undefined && sz?.fine_amount !== null
+          ? String(sz.fine_amount)
+          : prev.amount_cited,
+      driver_photo: sz?.driver_photo || prev.driver_photo,
+    }));
+    setLookupMatches([]);
+    setFeedback({
+      type: 'success',
+      text: sz
+        ? 'Fetched details from Vehicle Seizure record.'
+        : 'Fetched vehicle details from Incident database.',
+    });
+  };
+
   const handleLookup = async (customQuery) => {
     const q =
       typeof customQuery === 'string'
@@ -55,48 +95,18 @@ function VehicleRelease() {
     if (!q) return;
     setLookupLoading(true);
     setFeedback(null);
+    setLookupMatches([]);
     try {
-      const { incident, seizure } = await lookupImpoundVehicle(q);
-      if (seizure || incident) {
-        setForm((prev) => ({
-          ...prev,
-          seizure_id: seizure?.id || prev.seizure_id,
-          incident_reference_number:
-            seizure?.incident_reference_number ||
-            incident?.reference_number ||
-            prev.incident_reference_number,
-          plate_number:
-            seizure?.plate_number ||
-            incident?.plate_number ||
-            seizure?.plate_or_mot_number?.split('/')[0]?.trim() ||
-            prev.plate_number,
-          mot_number:
-            seizure?.mot_number ||
-            incident?.body_number ||
-            seizure?.plate_or_mot_number?.split('/')[1]?.trim() ||
-            prev.mot_number,
-          offence_type:
-            seizure?.offence_type || incident?.offence_titles || prev.offence_type,
-          vehicle_type:
-            seizure?.vehicle_type || incident?.vehicle_type || prev.vehicle_type,
-          vehicle_make:
-            seizure?.vehicle_make || incident?.vehicle_make || prev.vehicle_make,
-          vehicle_color:
-            seizure?.vehicle_color || incident?.vehicle_color || prev.vehicle_color,
-          date_arrested: seizure?.date_arrested || prev.date_arrested,
-          department: seizure?.department || prev.department,
-          amount_cited:
-            seizure?.fine_amount !== undefined && seizure?.fine_amount !== null
-              ? String(seizure.fine_amount)
-              : prev.amount_cited,
-          driver_photo: seizure?.driver_photo || prev.driver_photo,
-        }));
+      const { incident, seizure, seizures = [] } = await lookupImpoundVehicle(q);
+      const seizureList = seizures.length > 0 ? seizures : seizure ? [seizure] : [];
+      if (seizureList.length > 1) {
+        setLookupMatches(seizureList);
         setFeedback({
-          type: 'success',
-          text: seizure
-            ? 'Fetched details from Vehicle Seizure record.'
-            : 'Fetched vehicle details from Incident database.',
+          type: 'info',
+          text: `Found ${seizureList.length} active seizure records. Select one below to release.`,
         });
+      } else if (seizureList.length === 1 || incident) {
+        applyReleaseMatch(seizureList[0] || null, incident);
       } else {
         setFeedback({
           type: 'info',
@@ -191,6 +201,47 @@ function VehicleRelease() {
       <Card>
         <form onSubmit={handleSubmit} className="space-y-5">
           <ImpoundLookupBar onSearch={handleLookup} loading={lookupLoading} />
+
+          {lookupMatches.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs text-slate-600 font-medium">
+                Found <span className="font-bold text-slate-900">{lookupMatches.length}</span> active seizures
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {lookupMatches.map((sz) => (
+                  <div
+                    key={sz.id}
+                    className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-emerald-200 bg-white shadow-sm"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono font-bold text-slate-900 text-sm">
+                          {sz.plate_number || sz.plate_or_mot_number || '—'}
+                        </span>
+                        <Badge variant="warning">Impounded</Badge>
+                      </div>
+                      <p className="text-xs text-slate-600 truncate">
+                        {[sz.vehicle_color, sz.vehicle_make, sz.vehicle_type]
+                          .filter(Boolean)
+                          .join(' ') || '—'}
+                      </p>
+                      <p className="text-xs font-medium text-emerald-800 truncate">
+                        {sz.offence_type || 'Traffic Violation'} • Arrested {sz.date_arrested || '—'}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => applyReleaseMatch(sz)}
+                    >
+                      Select
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {feedback && (
             <div
               className={`flex items-center gap-2 p-3 rounded-xl text-xs font-medium border ${

@@ -221,7 +221,7 @@ function IncidentRegister() {
                 Incident Registered Successfully!
               </p>
               <p className="text-xs text-emerald-700 mt-0.5">
-                Violation record for plate <strong className="font-mono">{lastPlate}</strong> has been logged and is immediately visible in Incident Records.
+                Violation record for plate <strong className="font-mono">{lastPlate}</strong> has been logged.
               </p>
             </div>
           </div>
