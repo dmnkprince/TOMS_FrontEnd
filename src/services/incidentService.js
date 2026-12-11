@@ -4,63 +4,8 @@ import { enqueue, syncQueue } from './offlineQueue';
 
 const STORAGE_KEY = 'toms_custom_incidents';
 
-// Initial sample records with Time and Date automatically captured
-const initialSampleIncidents = [
-  {
-    id: 'inc-seed-001',
-    vehiclePlate: 'KJA-482-AA',
-    bodyNumber: 'BD-101',
-    vehicleType: 'Car',
-    vehicleMake: 'Toyota',
-    vehicleModel: 'Camry',
-    vehicleColor: 'Silver',
-    time: '10:45:12',
-    offenceType: 'Speeding',
-    location: 'Lekki-Epe Expressway Km 14',
-    date: '2026-11-12',
-    videoFileName: 'dashcam_speeding_km14.mp4',
-    description: 'Vehicle clocked exceeding 60km/h zone at 94km/h.',
-    agent_id: 'c0000000-0000-0000-0000-000000000003',
-    registered_by: 'officer.david@toms.gov',
-    created_at: new Date(Date.now() - 3600 * 1000 * 24).toISOString(),
-  },
-  {
-    id: 'inc-seed-002',
-    vehiclePlate: 'ABJ-118-RBC',
-    bodyNumber: 'TR-408',
-    vehicleType: 'Truck',
-    vehicleMake: 'Mercedes',
-    vehicleModel: 'Actros',
-    vehicleColor: 'White',
-    time: '14:20:00',
-    offenceType: 'Running Red Light',
-    location: 'Herbert Macaulay Junction, CBD',
-    date: '2026-11-11',
-    videoFileName: 'traffic_cam_cbd_redlight.mp4',
-    description: 'Vehicle failed to yield and crossed red traffic signal during high traffic.',
-    agent_id: 'c0000000-0000-0000-0000-000000000004',
-    registered_by: 'officer.aisha@toms.gov',
-    created_at: new Date(Date.now() - 3600 * 1000 * 48).toISOString(),
-  },
-  {
-    id: 'inc-seed-003',
-    vehiclePlate: 'KND-771-AA',
-    bodyNumber: 'BS-022',
-    vehicleType: 'Bus',
-    vehicleMake: 'Toyota',
-    vehicleModel: 'HiAce',
-    vehicleColor: 'Blue',
-    time: '08:35:40',
-    offenceType: 'Using Phone While Driving',
-    location: 'Kano Ring Road Interchange',
-    date: '2026-11-10',
-    videoFileName: 'bodycam_ringroad_mobile.mp4',
-    description: 'Driver observed actively operating handheld cellular device while in motion.',
-    agent_id: 'c0000000-0000-0000-0000-000000000003',
-    registered_by: 'officer.david@toms.gov',
-    created_at: new Date(Date.now() - 3600 * 1000 * 72).toISOString(),
-  },
-];
+// Initial sample records (empty by default so cleared DB shows 0 records)
+const initialSampleIncidents = [];
 
 function getStoredIncidents() {
   try {
