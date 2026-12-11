@@ -230,6 +230,12 @@ export const createIncident = async (formData, currentUser = null) => {
   } catch (err) {
     // Queue for later sync when back online
     await enqueue(payload, newIncident);
+    if (err.response) {
+      // Server responded with a 4xx/5xx error — remove optimistic local entry and surface the error
+      saveStoredIncidents(getStoredIncidents().filter((i) => i.id !== newIncident.id));
+      throw err;
+    }
+
     const updated = getStoredIncidents().map((i) =>
       i.id === newIncident.id ? { ...i, _syncStatus: 'queued' } : i
     );
