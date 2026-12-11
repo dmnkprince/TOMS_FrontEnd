@@ -8,7 +8,7 @@ import {
 } from '../services/impoundService';
 
 function VehicleRelease() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('en-CA');
   const [form, setForm] = useState({
     seizure_id: '',
     incident_reference_number: '',
@@ -35,7 +35,13 @@ function VehicleRelease() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+      ...(name === 'plate_number' || name === 'mot_number' || name === 'incident_reference_number'
+        ? { seizure_id: '' }
+        : {}),
+    }));
   };
 
   const handleLookup = async () => {
@@ -117,6 +123,10 @@ function VehicleRelease() {
     setFeedback(null);
     if (!form.plate_number.trim() && !form.mot_number.trim()) {
       setFeedback({ type: 'error', text: 'Please enter a Plate Number or MOT Number.' });
+      return;
+    }
+    if (form.date_arrested && form.released_date && form.released_date < form.date_arrested) {
+      setFeedback({ type: 'error', text: 'Released date cannot be earlier than the arrest date.' });
       return;
     }
     if (form.date_arrested && form.date_arrested > today) {

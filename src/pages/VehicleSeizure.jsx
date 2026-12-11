@@ -14,7 +14,7 @@ const DEPARTMENTS = [
 ];
 
 function VehicleSeizure() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('en-CA');
   const [form, setForm] = useState({
     incident_reference_number: '',
     plate_number: '',
@@ -48,8 +48,13 @@ function VehicleSeizure() {
     setLookupLoading(true);
     setFeedback(null);
     try {
-      const { incident } = await lookupImpoundVehicle(q);
-      if (incident) {
+      const { incident, seizure } = await lookupImpoundVehicle(q);
+      if (seizure) {
+        setFeedback({
+          type: 'error',
+          text: `This vehicle already has an active impound record (ID: ${seizure.id}, arrested ${seizure.date_arrested}).`,
+        });
+      } else if (incident) {
         setForm((prev) => ({
           ...prev,
           incident_reference_number: incident.reference_number || prev.incident_reference_number,
