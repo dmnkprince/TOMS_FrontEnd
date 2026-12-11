@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckSquare, Search, Upload, CheckCircle2, AlertCircle, Printer } from 'lucide-react';
 import { Card, Button, Input, Select, Modal, Badge } from '../components/ui';
+import ImpoundLookupBar from '../components/incidents/ImpoundLookupBar';
 import {
   compressImageToBase64,
   lookupImpoundVehicle,
@@ -44,11 +45,13 @@ function VehicleRelease() {
     }));
   };
 
-  const handleLookup = async () => {
+  const handleLookup = async (customQuery) => {
     const q =
-      form.plate_number.trim() ||
-      form.mot_number.trim() ||
-      form.incident_reference_number.trim();
+      typeof customQuery === 'string'
+        ? customQuery.trim()
+        : form.plate_number.trim() ||
+          form.mot_number.trim() ||
+          form.incident_reference_number.trim();
     if (!q) return;
     setLookupLoading(true);
     setFeedback(null);
@@ -187,6 +190,7 @@ function VehicleRelease() {
 
       <Card>
         <form onSubmit={handleSubmit} className="space-y-5">
+          <ImpoundLookupBar onSearch={handleLookup} loading={lookupLoading} />
           {feedback && (
             <div
               className={`flex items-center gap-2 p-3 rounded-xl text-xs font-medium border ${
