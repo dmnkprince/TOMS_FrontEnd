@@ -100,19 +100,31 @@ function VehicleRelease() {
     setLookupMatches([]);
     setHasSelectedRecord(false);
     try {
-      const { incident, seizure, seizures = [] } = await lookupImpoundVehicle(q, mode);
+      const { incident, incidents = [], seizure, seizures = [] } = await lookupImpoundVehicle(q, mode);
       const seizureList = seizures.length > 0 ? seizures : seizure ? [seizure] : [];
+      const seizureRefs = new Set(
+        seizureList.map((s) => s.incident_reference_number).filter(Boolean)
+      );
+      const citedIncidents = (incidents.length > 0 ? incidents : incident ? [incident] : []).filter(
+        (inc) =>
+          String(inc.status || '').toLowerCase() === 'cited' &&
+          !seizureRefs.has(inc.reference_number)
+      );
+      const combinedMatches = [
+        ...seizureList.map((sz) => ({ _type: 'seizure', data: sz })),
+        ...citedIncidents.map((inc) => ({ _type: 'incident', data: inc })),
+      ];
       const isLiveFilter = mode === 'plate' || mode === 'mot';
-      if (seizureList.length > 1 || (isLiveFilter && seizureList.length === 1)) {
-        setLookupMatches(seizureList);
+      if (combinedMatches.length > 1 || (isLiveFilter && combinedMatches.length === 1)) {
+        setLookupMatches(combinedMatches);
         setFeedback({
           type: 'info',
-          text: `Found ${seizureList.length} active ${seizureList.length === 1 ? 'seizure' : 'seizures'}. Click Select below to release.`,
+          text: `Found ${combinedMatches.length} ${combinedMatches.length === 1 ? 'record' : 'records'} to process. Click Select below.`,
         });
-      } else if (isLiveFilter && seizureList.length === 0) {
+      } else if (isLiveFilter && combinedMatches.length === 0) {
         setFeedback({
           type: 'info',
-          text: 'No active impound/seizure found for this vehicle.',
+          text: 'No active impound/seizure or unpaid citation found for this vehicle.',
         });
       } else if (seizureList.length === 1 || incident) {
         applyReleaseMatch(seizureList[0] || null, incident);
@@ -221,40 +233,54 @@ function VehicleRelease() {
           {lookupMatches.length > 0 && (
             <div className="space-y-2">
               <p className="text-xs text-slate-600 font-medium">
-                Found <span className="font-bold text-slate-900">{lookupMatches.length}</span> active seizures
+                Found <span className="font-bold text-slate-900">{lookupMatches.length}</span>{' '}
+                {lookupMatches.length === 1 ? 'record' : 'records'}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {lookupMatches.map((sz) => (
-                  <div
-                    key={sz.id}
-                    className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-emerald-200 bg-white shadow-sm"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono font-bold text-slate-900 text-sm">
-                          {sz.plate_number || sz.plate_or_mot_number || '—'}
-                        </span>
-                        <Badge variant="warning">Impounded</Badge>
-                      </div>
-                      <p className="text-xs text-slate-600 truncate">
-                        {[sz.vehicle_color, sz.vehicle_make, sz.vehicle_type]
-                          .filter(Boolean)
-                          .join(' ') || '—'}
-                      </p>
-                      <p className="text-xs font-medium text-emerald-800 truncate">
-                        {sz.offence_type || 'Traffic Violation'} • Arrested {sz.date_arrested || '—'}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => applyReleaseMatch(sz)}
+                {lookupMatches.map((entry, idx) => {
+                  const isSeizure = entry._type === 'seizure';
+                  const item = entry.data;
+                  return (
+                    <div
+                      key={item.id || item.reference_number || idx}
+                      className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-emerald-200 bg-white shadow-sm"
                     >
-                      Select
-                    </Button>
-                  </div>
-                ))}
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-bold text-slate-900 text-sm">
+                            {item.plate_number || item.plate_or_mot_number || '—'}
+                          </span>
+                          <Badge variant="warning">
+                            {isSeizure ? 'Impounded' : 'Cited (Unpaid)'}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-slate-600 truncate">
+                          {[item.vehicle_color, item.vehicle_make, item.vehicle_type]
+                            .filter(Boolean)
+                            .join(' ') || '—'}
+                        </p>
+                        <p className="text-xs font-medium text-emerald-800 truncate">
+                          {(isSeizure ? item.offence_type : item.offence_titles) || 'Traffic Violation'} •{' '}
+                          {isSeizure
+                            ? `Arrested ${item.date_arrested || '—'}`
+                            : item.incident_date
+                            ? String(item.incident_date).slice(0, 10)
+                            : '—'}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          isSeizure ? applyReleaseMatch(item, null) : applyReleaseMatch(null, item)
+                        }
+                      >
+                        Select
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
