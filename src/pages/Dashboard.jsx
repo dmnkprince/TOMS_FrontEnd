@@ -205,23 +205,25 @@ function Dashboard() {
         </div>
       </div>
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        <StatCard
-          title="Total Incidents"
-          value={totalCount.toLocaleString()}
-          subtitle="Cumulative incidents"
-          icon={FileSpreadsheet}
-          color="emerald"
-        />
-        <StatCard
-          title="Today's Activity"
-          value={todayCount.toLocaleString()}
-          subtitle="Violations today"
-          icon={Clock}
-          color="sky"
-        />
-      </div>
+      {/* Stat Cards (hidden for field_agent) */}
+      {String(user?.role || '').toLowerCase() !== 'field_agent' && (
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <StatCard
+            title="Total Incidents"
+            value={totalCount.toLocaleString()}
+            subtitle="Cumulative incidents"
+            icon={FileSpreadsheet}
+            color="emerald"
+          />
+          <StatCard
+            title="Today's Activity"
+            value={todayCount.toLocaleString()}
+            subtitle="Violations today"
+            icon={Clock}
+            color="sky"
+          />
+        </div>
+      )}
 
       {/* Recent Incidents Table / Cards (hidden for field_agent) */}
       {String(user?.role || '').toLowerCase() === 'field_agent' ? (

@@ -97,6 +97,7 @@ export const getIncidents = async (currentUser = null, params = {}) => {
         agent_id: s.agent_id,
         registered_by: s.registered_by || s.agent_name || s.agent_badge,
         created_at: s.created_at || s.incident_date,
+        status: s.status || 'recorded',
       };
     });
 
